@@ -57,3 +57,10 @@ libc++ deletes the floating `from_chars` overload. The parser now uses a classic
 locale double stream and guarded float conversion, retaining finite extremes,
 subnormals, strict token validation and locale independence. This is an application
 fix; no dependency was patched.
+
+Independent review found two concrete edge cases. New tests reproduced both:
+full-capacity escaped plans exceeded the old 64 KiB budget, and clicks in a
+button's accessibility margin could reach geometry. Payload/archive bounds are
+now consistent at 128/129 KiB, serialization checks its own bound before storage,
+and picking uses guillaume's actual hit margin. File-navigation callbacks catch
+archive errors so the active plan remains available.

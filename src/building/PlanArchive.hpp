@@ -27,6 +27,10 @@
 #include "building/Annotations.hpp"
 namespace app::building
 {
+	/// Bounded payload plus the small versioned geometry envelope.
+	inline constexpr std::size_t maximumPlanArchiveBytes =
+		maximumPlanBytes + 1024;
+
 	/** @brief Package one plan with its exact model geometry identity. */
 	std::string makePlanArchive(std::string_view geometry,
 								const InterventionPlan &plan);
@@ -35,7 +39,7 @@ namespace app::building
 	InterventionPlan parsePlanArchive(std::string_view document,
 									  std::string_view geometry,
 									  float modelDiagonal);
-	/** @brief Read at most 66 KiB from a regular plan file. */
+	/** @brief Read at most 129 KiB from a regular plan file. */
 	std::string readPlanArchive(const std::filesystem::path &path);
 	/** @brief Write through staging and preserve an existing file unless
 	 * replacement is explicit. */

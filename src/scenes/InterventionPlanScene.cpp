@@ -306,11 +306,17 @@ namespace app::scenes
 	{
 		if (!captureInstruction())
 			return;
-		if (_changed)
-			context().planExchange.pendingImport = building::makePlanArchive(
-				context().planExchange.geometry, _draft);
-		goToScene<gallery::HackathonPage>();
+		try {
+			if (_changed)
+				context().planExchange.pendingImport =
+					building::makePlanArchive(context().planExchange.geometry,
+											  _draft);
+			goToScene<gallery::HackathonPage>();
+		} catch (const std::exception &error) {
+			_status->setContent(error.what());
+		}
 	}
+
 	void InterventionPlanScene::confirm()
 	{
 		if (!_candidate.empty()) {

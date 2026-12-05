@@ -23,6 +23,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -32,6 +33,9 @@
 
 namespace app::building
 {
+	/// Maximum serialized payload, including escaped labels and instructions.
+	inline constexpr std::size_t maximumPlanBytes = 128 * 1024;
+
 	/// A model-space point, direction or unit normal.
 	using Vec3 = std::array<float, 3>;
 

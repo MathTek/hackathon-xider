@@ -30,8 +30,7 @@ namespace app::building
 {
 	namespace
 	{
-		constexpr std::size_t maximumBytes = 66 * 1024;
-		constexpr std::string_view header  = "XIDER_INTERVENTION_FILE 1\n";
+		constexpr std::string_view header = "XIDER_INTERVENTION_FILE 1\n";
 		bool validGeometry(std::string_view geometry)
 		{
 			constexpr std::string_view prefix = "geometry-v1-";
@@ -46,7 +45,8 @@ namespace app::building
 		std::pair<std::string_view, InterventionPlan>
 			unpack(std::string_view document)
 		{
-			if (document.size() > maximumBytes || !document.starts_with(header))
+			if (document.size() > maximumPlanArchiveBytes
+				|| !document.starts_with(header))
 				throw std::invalid_argument(
 					"Fichier de plan invalide ou version non prise en charge");
 			document.remove_prefix(header.size());
@@ -92,7 +92,7 @@ namespace app::building
 		std::ifstream input(path, std::ios::binary | std::ios::ate);
 		const auto size = input.tellg();
 		if (!input || size <= 0
-			|| size > static_cast<std::streamoff>(maximumBytes))
+			|| size > static_cast<std::streamoff>(maximumPlanArchiveBytes))
 			throw std::runtime_error(
 				"Fichier de plan vide, illisible ou trop volumineux");
 		std::string data(static_cast<std::size_t>(size), '\0');

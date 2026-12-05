@@ -43,7 +43,6 @@ namespace app::building
 		constexpr std::size_t maximumAnnotations = 128;
 		constexpr std::size_t maximumRoutePoints = 128;
 		constexpr std::size_t maximumLabelBytes	 = 120;
-		constexpr std::size_t maximumPlanBytes	 = 64 * 1024;
 
 		bool finite(const Vec3 &value)
 		{
@@ -671,7 +670,10 @@ namespace app::building
 			output << ' ' << (step.completed ? 1 : 0) << ' '
 				   << std::quoted(step.instruction) << '\n';
 		}
-		return output.str();
+		const auto result = output.str();
+		if (result.size() > maximumPlanBytes)
+			malformed();
+		return result;
 	}
 
 	InterventionPlan parsePlan(std::string_view data)

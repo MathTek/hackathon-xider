@@ -57,6 +57,25 @@ int main()
 		appendRouteAnnotation(plan, 1);
 		appendRouteSurface(plan, { { 1, 0, 0 }, { 0, 0, 1 }, 0 });
 		appendRouteAnnotation(plan, 2);
+		InterventionPlan full;
+		for (int index = 0; index < 128; ++index) {
+			addAnnotation(full, AnnotationKind::Access,
+						  { { 3.40282347e38f, -3.40282347e38f, 3.40282347e38f },
+							{ 0, 0, 1 },
+							0 },
+						  0, std::string(120, '"'));
+			appendRouteAnnotation(full, static_cast<std::uint64_t>(index + 1));
+			setRouteInstruction(full, static_cast<std::size_t>(index),
+								std::string(120, '\\'));
+		}
+		const auto fullDocument = makePlanArchive(geometry, full);
+		require(fullDocument.size() > 64 * 1024,
+				"worst escaped full-capacity plans must exercise the old "
+				"reader limit");
+		require(
+			serializePlan(parsePlanArchive(fullDocument, geometry, 10))
+				== serializePlan(full),
+			"a full-capacity escaped plan must remain readable and portable");
 		const auto document = makePlanArchive(geometry, plan);
 		require(serializePlan(parsePlanArchive(document, geometry, 10))
 					== serializePlan(plan),
@@ -78,7 +97,8 @@ int main()
 			parsePlanArchive(document.substr(0, 20), geometry, 10);
 		});
 		rejects([&] {
-			parsePlanArchive(std::string(68000, 'x'), geometry, 10);
+			parsePlanArchive(std::string(maximumPlanArchiveBytes + 1, 'x'),
+							 geometry, 10);
 		});
 		rejects([&] {
 			makePlanArchive("../different-file", plan);
@@ -111,7 +131,7 @@ int main()
 		});
 		{
 			std::ofstream large(root / "large", std::ios::binary);
-			large << std::string(68000, 'x');
+			large << std::string(maximumPlanArchiveBytes + 1, 'x');
 		}
 		rejects([&] {
 			readPlanArchive(root / "large");

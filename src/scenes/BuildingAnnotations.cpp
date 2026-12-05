@@ -271,15 +271,23 @@ namespace app::scenes
 	{
 		if (!canSwitchModel())
 			return false;
-		auto &exchange = context().planExchange;
-		exchange.geometry =
-			_key.substr(std::string("building.plan.v1.").size());
-		exchange.diagonal = _diagonal;
-		exchange.document = _readOnly
-			? std::string {}
-			: building::makePlanArchive(exchange.geometry, _plan);
-		exchange.pendingImport.clear();
-		return true;
+		try {
+			const auto geometry =
+				_key.substr(std::string("building.plan.v1.").size());
+			const auto document = _readOnly
+				? std::string {}
+				: building::makePlanArchive(geometry, _plan);
+			auto &exchange		= context().planExchange;
+			exchange.geometry	= geometry;
+			exchange.diagonal	= _diagonal;
+			exchange.document	= document;
+			exchange.pendingImport.clear();
+			return true;
+		} catch (const std::exception &error) {
+			_message = error.what();
+			refresh();
+			return false;
+		}
 	}
 
 	bool BuildingAnnotations::canSwitchModel(void)
