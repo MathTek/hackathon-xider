@@ -258,12 +258,20 @@ namespace app::scenes::gallery
 		void onEnter(void) override;
 	};
 
-	/// Page Hackathon
-	class HackathonPage: public Page
+	/// A spacious view of the intervention room, outside the widget gallery.
+	class HackathonPage: public guillaume::Scene
 	{
 		public:
-		using Page::Page;
+		using guillaume::Scene::Scene;
+
+		/** @brief Build the room view and its navigation. */
 		void onEnter(void) override;
+
+		/** @brief Remove everything built by onEnter(). */
+		void onExit(void) override;
+
+		private:
+		std::shared_ptr<guillaume::entities::View> _root;
 	};
 
 }	 // namespace app::scenes::gallery

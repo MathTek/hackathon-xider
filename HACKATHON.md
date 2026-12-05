@@ -1,0 +1,69 @@
+# Visualisation de la pièce pour le hackathon
+
+## Objectif
+
+Le prototype utilise XIDER pour préparer un plan d’intervention à partir
+d’une représentation 3D d’un bâtiment. Cette étape permet d’ouvrir et de
+visualiser une pièce scannée. Les annotations et les étapes du plan
+d’intervention restent à développer.
+
+## Modèle utilisé
+
+Le scan fourni dans `Pièce 1/Room/room.usdz` est conservé dans
+`assets/room/room.usdz`, avec ses attributions dans
+`assets/room/license.txt`. Le paquet USDZ contient 32 maillages (murs,
+ouvertures, sol et mobilier), soit 3 051 triangles, et aucune image de
+texture.
+
+Le widget `guillaume::entities::Mesh` charge un OBJ. Le scan complet a donc
+été exporté dans `assets/room/room.obj` : les positions des 32 objets ont
+été appliquées aux sommets et aucune face n’a été retirée. Une petite image
+`room.png` reprend les couleurs diffuses des matériaux USD. Ce rendu est
+schématique, car le scan ne fournit pas de photographies des surfaces.
+
+`assets/room/room-display.obj` contient la même géométrie, orientée de
+30 degrés autour de l’axe vertical et inclinée de 80 degrés pour montrer
+l’intérieur de la pièce. `assets/room/README.md` décrit ces fichiers.
+
+## Affichage dans l’application
+
+Le bouton « Page du hackathon » de l’accueil ouvre `HackathonPage`. Cette
+classe est une scène `guillaume::Scene` avec un conteneur transparent : le
+modèle n’est plus placé sur la carte blanche de la galerie. La scène affiche
+un titre, le modèle à une taille de 320 unités d’interface, puis un bouton
+« Retour » vers l’accueil. Les éléments sont supprimés à la sortie de la
+scène.
+
+Les deux hôtes utilisent la même liste de scènes dans `src/Application.hpp`.
+Le modèle est chargé depuis `assets/`, copié à côté de l’exécutable pendant
+la compilation.
+
+## Lancer et vérifier
+
+Depuis la racine du dépôt :
+
+```bash
+cmake --preset default
+cmake --build --preset default --parallel 8
+ctest --preset default
+cd build/bin
+GETTING_STARTED_PAGE=12 ./getting_started
+```
+
+`GETTING_STARTED_PAGE=12` ouvre directement la pièce. Pour un lancement qui
+s’arrête automatiquement, ajouter `GETTING_STARTED_MAX_FRAMES=120`.
+
+La compilation, les trois tests CTest et un lancement graphique de 120
+images ont été vérifiés sur le bureau. La compilation en mode
+`APP_DEV_MODE=ON` passe aussi. Le build Android et le clic sur « Retour »
+n’ont pas été vérifiés. Le script de formatage C++ du dépôt a été exécuté
+avec `clang-format` 21.1.8.
+
+## Ancien scan LiDAR
+
+Le premier scan, dans `Scène 1_lidarDataSet/`, contient un OBJ d’environ
+255 Mo et 2,1 millions de triangles. Son chargement complet a dépassé les
+ressources disponibles sur la machine de test. L’aperçu allégé généré
+pendant les essais est conservé dans `Scène 1_lidarDataSet/preview/` ; il
+n’est plus chargé par la scène ni inclus dans les ressources de
+l’application. Ces fichiers de travail sont exclus de Git.
