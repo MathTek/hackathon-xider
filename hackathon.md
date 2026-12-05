@@ -10,7 +10,10 @@ La première étape du prototype consiste à **charger et afficher le modèle du
 
 ## Réalisation actuelle
 
-Le prototype affiche la pièce complète scannée pour cette première étape.
+Le prototype affiche la pièce complète scannée, prépare les repères et le parcours,
+échange des plans portables et suit les étapes avec leurs consignes. Le casque
+peut demander un mode de revue en passthrough ; le calage sur le bâtiment physique
+reste à réaliser et à valider sur matériel.
 
 ## Modèle utilisé
 

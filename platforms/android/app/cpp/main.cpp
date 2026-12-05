@@ -89,6 +89,38 @@ namespace
 	{
 		public:
 		using evan::Engine::Engine;
+		/** @brief Stop passthrough before the base destroys its
+		 * session/instance. */
+		~AnnotationEngine() override
+		{
+			try {
+				if (_platform)
+					(void)_platform->setAREnabled(false);
+			} catch (...) {
+				__android_log_print(ANDROID_LOG_ERROR, APP_NAME,
+									"passthrough shutdown failed");
+			}
+		}
+		/** @brief Apply synchronously and keep the projection background in
+		 * sync. */
+		evan::Error applyPassthrough(bool enabled)
+		{
+			// Engine::setAREnabled only acknowledges a queued request. The
+			// platform reports actual success/errors here, between frames.
+			const auto result = _platform->setAREnabled(enabled);
+			syncPassthroughBackground();
+			return result;
+		}
+		/** @brief Reflect actual passthrough state, including runtime changes.
+		 */
+		void syncPassthroughBackground()
+		{
+			const bool active = _platform->isAREnabled();
+			if (active != _transparent) {
+				_renderer->setTransparentBackground(active);
+				_transparent = active;
+			}
+		}
 
 		/** @brief Preserve guillaume's dispatcher while observing pointer
 		 * events. */
@@ -102,6 +134,9 @@ namespace
 					dispatch(event);
 			});
 		}
+
+		private:
+		bool _transparent = false;	  ///< Last applied renderer clear policy.
 	};
 	/// Tag of the application's own lines in `adb logcat`.
 	constexpr const char *logTag = APP_NAME;
@@ -354,13 +389,17 @@ namespace
 		androidApp->userData = &platform->_appState;
 		androidApp->onAppCmd = handleCommand;
 
-		// For passthrough and hand tracking, enable evan's AR extensions here
-		// (platform->setOptionArExtensionsEnabled(true)) and declare the
-		// matching features in AndroidManifest.xml.
+		// Only request optional passthrough extensions; unsupported runtimes
+		// retain the normal VR path and their physical tracking.
+		platform->setOptionArExtensionsEnabled(true);
+		platform->getOpenXrOptions().minimumArFeatures =
+			evan::ArFeature::Passthrough;
 
 		// The scenes are listed in src/Application.hpp.
 		auto engine = std::make_unique<AnnotationEngine>(resources, platform);
 		auto *evanEngine = engine.get();
+		context.headsetMode.observe(evanEngine->isARSupported(),
+									evanEngine->isAREnabled());
 		app::Application application(resources, std::move(engine));
 		evanEngine->relayAnnotationInput(context);
 
@@ -406,8 +445,27 @@ namespace
 				// No script: the host writes what scripts/app.py writes.
 				app::writeDefaultStatus(services.frame);
 			}
-			evanEngine->setShouldCaptureViewportInput(
-				context.cameraInputEnabled);
+			auto &mode = context.headsetMode;
+			mode.observe(evanEngine->isARSupported(),
+						 evanEngine->isAREnabled());
+			if (mode.requested) {
+				const auto result =
+					evanEngine->applyPassthrough(*mode.requested);
+				mode.observe(evanEngine->isARSupported(),
+							 evanEngine->isAREnabled());
+				using Result = app::building::ArRequestResult;
+				mode.resolve(result == evan::Error::Ok ? Result::Applied
+								 : result == evan::Error::NotReady
+								 ? Result::Waiting
+								 : result == evan::Error::Unsupported
+								 ? Result::Unavailable
+								 : Result::Failed);
+			}
+			evanEngine->syncPassthroughBackground();
+			// AR is physically tracked: thumbstick locomotion must not offset
+			// it.
+			evanEngine->setShouldCaptureViewportInput(context.cameraInputEnabled
+													  && !mode.active);
 			app::presentStatus(context);
 
 			// One guillaume frame: events, layout, render, present.

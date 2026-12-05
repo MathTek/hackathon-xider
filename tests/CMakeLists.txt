@@ -104,3 +104,7 @@ add_executable(${APP_NAME}_plan_files_scene_test PlanFilesSceneTest.cpp)
 target_link_libraries(${APP_NAME}_plan_files_scene_test PRIVATE ${APP_NAME}_core)
 add_test(NAME building.plan_files_scene COMMAND ${APP_NAME}_plan_files_scene_test
     WORKING_DIRECTORY $<TARGET_FILE_DIR:${APP_NAME}>)
+
+add_executable(${APP_NAME}_headset_mode_test HeadsetModeTest.cpp)
+target_include_directories(${APP_NAME}_headset_mode_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME building.headset_mode COMMAND ${APP_NAME}_headset_mode_test)

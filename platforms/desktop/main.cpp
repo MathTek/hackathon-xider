@@ -408,6 +408,7 @@ namespace
 	int runSession(mais::ScriptRuntime &runtime, app::Context &context,
 				   bool engineReport)
 	{
+		context.headsetMode.observe(false, false);
 		const char *profile = std::getenv("USERPROFILE");
 		const char *home	= std::getenv("HOME");
 		const auto directory =

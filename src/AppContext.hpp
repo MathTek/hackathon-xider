@@ -30,6 +30,7 @@
 #include "scripting/Services.hpp"
 #include "building/PointerInput.hpp"
 #include "building/CameraTour.hpp"
+#include "building/HeadsetMode.hpp"
 
 /**
  * @file
@@ -81,6 +82,8 @@ namespace app
 		/// Guided camera state and plain view requests consumed by the desktop
 		/// host.
 		building::CameraTour cameraTour;
+		building::HeadsetMode headsetMode;	  ///< Runtime AR state; never a
+											  ///< tracked-camera override.
 		PlanExchange planExchange;	  ///< Plain file and navigation state.
 	};
 
