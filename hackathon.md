@@ -32,16 +32,16 @@ l’intérieur de la pièce. `assets/room/README.md` décrit ces fichiers.
 
 ## Affichage dans l’application
 
-Le bouton « Page du hackathon » de l’accueil ouvre `HackathonPage`. Cette
-classe est une scène `guillaume::Scene` avec un conteneur transparent : le
-modèle n’est plus placé sur la carte blanche de la galerie. La scène affiche
-un titre, le modèle à une taille de 320 unités d’interface, puis un bouton
-« Retour » vers l’accueil. Les éléments sont supprimés à la sortie de la
-scène.
+Le bouton « Explorer le bâtiment » ouvre le visualiseur dans une scène transparente,
+avec un panneau pour préparer le plan d’intervention. Le scan OBJ importé est
+prioritaire ; sans import, la pièce complète de `assets/room/` est affichée.
+Les boutons « Exemple », « Pièce scannée » et « Scan OBJ » changent le modèle.
+Rotation, inclinaison, zoom et réinitialisation permettent d’examiner la maquette.
 
-Les deux hôtes utilisent la même liste de scènes dans `src/Application.hpp`.
-Le modèle est chargé depuis `assets/`, copié à côté de l’exécutable pendant
-la compilation.
+Les deux hôtes utilisent la même scène dans `src/Application.hpp`. Les ressources
+sont copiées à côté de l’exécutable pendant la compilation. Le guide
+[`docs/building-viewer.md`](docs/building-viewer.md) explique l’import, les commandes
+et les limites du prototype.
 
 ## Lancer et vérifier
 
@@ -58,8 +58,8 @@ GETTING_STARTED_PAGE=12 ./getting_started
 `GETTING_STARTED_PAGE=12` ouvre directement la pièce. Pour un lancement qui
 s’arrête automatiquement, ajouter `GETTING_STARTED_MAX_FRAMES=120`.
 
-La compilation, les trois tests CTest et un lancement graphique de 120
-images ont été vérifiés sur le bureau. La compilation en mode
+La compilation, les tests CTest et un lancement graphique de 120 images sont
+vérifiés sur le bureau. La compilation en mode
 `APP_DEV_MODE=ON` passe aussi. Le build Android et le clic sur « Retour »
 n’ont pas été vérifiés. Le script de formatage C++ du dépôt a été exécuté
 avec `clang-format` 21.1.8.

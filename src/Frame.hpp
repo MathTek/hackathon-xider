@@ -74,7 +74,7 @@ namespace app
 	void writeDefaultStatus(scripting::FrameContext &frame);
 
 	/**
-	 * @brief Show the status line in the active scene when it changed.
+	 * @brief Present the active scene and show the status line when it changed.
 	 * @param context The application context.
 	 */
 	void presentStatus(Context &context);

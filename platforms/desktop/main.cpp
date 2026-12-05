@@ -334,7 +334,7 @@ namespace
 		// The engine settings the script proposed in configure(). guillaume
 		// owns the engine from the next statement on; the pointer stays
 		// valid as long as the application.
-		evan::Engine *evanEngine = engine.get();
+		auto *evanEngine = engine.get();
 		evanEngine->setTargetFps(
 			static_cast<float>(services.settings.targetFps));
 		evanEngine->setShouldCaptureViewportInput(
@@ -370,6 +370,8 @@ namespace
 			if (updated) {
 				reportScriptError("on_update", updated.error);
 			}
+			evanEngine->setShouldCaptureViewportInput(
+				services.settings.cameraControls);
 			app::presentStatus(context);
 
 			// One guillaume frame: events, layout, render, present.

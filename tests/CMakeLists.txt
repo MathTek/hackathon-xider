@@ -23,6 +23,22 @@ add_test(NAME scripting.bindings
         ${CMAKE_CURRENT_SOURCE_DIR}/scripts fixture
 )
 
+# Overview bounds and scan preparation need neither a window nor a GPU.
+find_package(Python 3.9 REQUIRED COMPONENTS Interpreter)
+add_executable(${APP_NAME}_building_view_test BuildingViewTest.cpp)
+target_include_directories(${APP_NAME}_building_view_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+add_test(NAME building.view COMMAND ${APP_NAME}_building_view_test)
+add_test(NAME building.import
+    COMMAND ${Python_EXECUTABLE} -m unittest discover
+        -s ${CMAKE_CURRENT_SOURCE_DIR} -p test_import_building.py
+)
+add_test(NAME building.assets
+    COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_runtime_assets.py
+        ${CMAKE_COMMAND}
+)
+
 # The tour of the mais runtime (platforms/desktop/ScriptingTour.cpp with
 # scripts/features.py): one check per feature, without a window. It runs the
 # application itself, from its runtime directory, where the scripts are

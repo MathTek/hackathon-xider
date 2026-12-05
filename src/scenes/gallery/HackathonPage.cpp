@@ -20,63 +20,335 @@
  SOFTWARE.
  */
 
+/**
+ * @file
+ * @brief Building overview and controls for the hackathon's first milestone.
+ */
+
 #include "scenes/gallery/GalleryPages.hpp"
 
-#include <guillaume/theme.hpp>
+#include <cmath>
+#include <exception>
+#include <iostream>
+#include <numbers>
+#include <string>
 
-#include <guillaume/entities/button.hpp>
-#include <guillaume/entities/mesh.hpp>
-#include <guillaume/entities/text.hpp>
-#include <guillaume/entities/view.hpp>
+#include <guillaume/components/bound.hpp>
+#include <guillaume/components/mesh.hpp>
+#include <guillaume/components/transform.hpp>
+#include <utility/graphic/model.hpp>
+#include <utility/graphic/orientation.hpp>
 
-#include <utility/graphic/pose.hpp>
+#include "AppContext.hpp"
 
 namespace app::scenes::gallery
 {
 	namespace entities = guillaume::entities;
 	namespace theme	   = guillaume::theme;
-
 	using guillaume::SchemeColorRole;
-	using utility::graphic::PoseF;
+
+	HackathonPage::HackathonPage(
+		std::shared_ptr<utility::RessourceProvider> resources,
+		guillaume::LocalStorage &storage, guillaume::SessionStorage &session)
+		: guillaume::Scene(std::move(resources), storage, session)
+	{
+	}
+
+	HackathonPage::~HackathonPage()
+	{
+		if (_page)
+			onExit();
+	}
 
 	void HackathonPage::onEnter(void)
 	{
-		// A transparent root leaves the room in the surrounding 3D space.
-		entities::View::Builder viewBuilder(getComponentRegistry(),
-											getEntityRegistry());
-		_root = viewBuilder.makeDefaultView(nullptr, PoseF(), {});
-		_root->setAxis(entities::View::Axis::Vertical)
-			.setCrossAxisAlignment(entities::View::CrossAxisAlignment::Center)
+		auto &registry = getComponentRegistry();
+		entities::View::Builder pageBuilder(registry, getEntityRegistry());
+		_page =
+			pageBuilder.makeDefaultView(nullptr, utility::graphic::PoseF(), {});
+		_page->setAxis(entities::View::Axis::Horizontal)
+			.setCrossAxisAlignment(entities::View::CrossAxisAlignment::Start)
+			.setFixedWidth(444.0f)
+			.setPadding(12.0f)
 			.setSpacing(12.0f)
-			.setPadding(12.0f);
+			.setBorderRadius(24.0f);
+		entities::View::Builder viewerBuilder(registry, *_page);
+		_viewer =
+			viewerBuilder.makeDefaultView(_page, utility::graphic::PoseF(), {});
+		_viewer->setAxis(entities::View::Axis::Vertical)
+			.setCrossAxisAlignment(entities::View::CrossAxisAlignment::Center)
+			.setFixedWidth(420.0f)
+			.setPadding(0.0f)
+			.setSpacing(6.0f);
 
-		entities::Text::Builder textBuilder(getComponentRegistry(), *_root);
+		entities::Text::Builder textBuilder(registry, *_viewer);
 		auto title = textBuilder.makeText(
-			_root, "Pièce 1", theme::TypeRole::HeadlineMedium,
-			guillaume::getActiveColor(SchemeColorRole::OnSurface));
+			_viewer, "Plan d'intervention", theme::TypeRole::HeadlineSmall,
+			color(SchemeColorRole::InverseOnSurface));
+		auto subtitle = textBuilder.makeText(
+			_viewer, "Explorer le bâtiment en 3D", theme::TypeRole::BodyLarge,
+			color(SchemeColorRole::InverseOnSurface));
+		_status = textBuilder.makeText(
+			_viewer, "Chargement de l'exemple...", theme::TypeRole::BodyMedium,
+			color(SchemeColorRole::InverseOnSurface));
+		_readout = textBuilder.makeText(
+			_viewer, "Vue d'ensemble", theme::TypeRole::BodySmall,
+			color(SchemeColorRole::InverseOnSurface));
 
-		entities::Mesh::Builder meshBuilder(getComponentRegistry(), *_root);
-		auto room = meshBuilder.makeMesh(_root, "room/room-display.obj",
-										 "room/room.png");
-		room->setFitSize(320.0f);
+		entities::View::Builder viewportBuilder(registry, *_viewer);
+		_viewport = viewportBuilder.makeDefaultView(
+			_viewer, utility::graphic::PoseF(), {});
+		_viewport->setAxis(entities::View::Axis::Vertical)
+			.setCrossAxisAlignment(entities::View::CrossAxisAlignment::Center)
+			.setMainAxisAlignment(entities::View::MainAxisAlignment::Center)
+			.setFixedWidth(380.0f)
+			.setFixedHeight(220.0f)
+			.setPadding(0.0f);
+		entities::Mesh::Builder meshBuilder(registry, *_viewport);
+		_model = meshBuilder.makeMesh(_viewport, "building/demo.obj",
+									  "building/demo.png");
+		// The model is registered in the viewport but placed manually: Layout
+		// must not overwrite the depth compensation in presentBuilding().
 
-		entities::Button::Builder buttonBuilder(getComponentRegistry(), *_root);
-		auto back = buttonBuilder.makeIconButton(
-			_root, "Retour", "arrow_back",
-			guillaume::components::Glyph::Style::Outlined,
+		// These controls belong to the scene and never reach Python or evan.
+		auto makeRow = [&]() {
+			entities::View::Builder builder(registry, *_viewer);
+			auto row =
+				builder.makeDefaultView(_viewer, utility::graphic::PoseF(), {});
+			row->setSpacing(8.0f).setPadding(0.0f);
+			return row;
+		};
+		auto sourceRow = makeRow();
+		entities::Button::Builder sourceButtons(registry, *sourceRow);
+		auto example = sourceButtons.makeButton(
+			sourceRow, "Exemple",
 			[this]() {
-				goToScene<HomeScene>();
+				loadBuilding(BuildingSource::Example);
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
+		auto scan = sourceButtons.makeButton(
+			sourceRow, "Scan OBJ",
+			[this]() {
+				loadBuilding(BuildingSource::Scan);
+			},
+			entities::Button::Color::Filled, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto room = sourceButtons.makeButton(
+			sourceRow, "Pièce scannée",
+			[this] {
+				loadBuilding(BuildingSource::Room);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto home = sourceButtons.makeButton(
+			sourceRow, "Accueil",
+			[this]() {
+				goToScene<HomeScene>();
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		sourceRow->setEntities({ example, room, scan, home });
 
-		_root->setEntities({ title, room, back });
+		auto rotationRow = makeRow();
+		entities::Button::Builder rotationButtons(registry, *rotationRow);
+		auto left = rotationButtons.makeButton(
+			rotationRow, "Gauche",
+			[this]() {
+				_view.turn(-15.0f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto right = rotationButtons.makeButton(
+			rotationRow, "Droite",
+			[this]() {
+				_view.turn(15.0f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto up = rotationButtons.makeButton(
+			rotationRow, "Haut",
+			[this]() {
+				_view.tilt(15.0f);
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto down = rotationButtons.makeButton(
+			rotationRow, "Bas",
+			[this]() {
+				_view.tilt(-15.0f);
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		rotationRow->setEntities({ left, right, up, down });
+
+		auto zoomRow = makeRow();
+		entities::Button::Builder zoomButtons(registry, *zoomRow);
+		auto smaller = zoomButtons.makeButton(
+			zoomRow, "Zoom -",
+			[this]() {
+				_view.zoomBy(0.8f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto larger = zoomButtons.makeButton(
+			zoomRow, "Zoom +",
+			[this]() {
+				_view.zoomBy(1.25f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto reset = zoomButtons.makeButton(
+			zoomRow, "Réinitialiser",
+			[this]() {
+				_view = _initialView;
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		zoomRow->setEntities({ smaller, larger, reset });
+		_viewer->setEntities({ title, subtitle, sourceRow, _status, _viewport,
+							   _readout, rotationRow, zoomRow });
+
+		_page->setEntities({ _viewer });
+
+		// The scan is optional. A missing/broken scan must never leave a blank
+		// view.
+		if (!loadBuilding(BuildingSource::Scan)
+			&& !loadBuilding(BuildingSource::Room)) {
+			if (loadBuilding(BuildingSource::Example)) {
+				_status->setContent(
+					"Exemple fictif - scan non ajouté ou invalide");
+			}
+		}
+		context().presentScene = [this]() {
+			presentBuilding();
+		};
+	}
+
+	bool HackathonPage::loadBuilding(BuildingSource source)
+	{
+		const bool scan			   = source == BuildingSource::Scan;
+		const bool room			   = source == BuildingSource::Room;
+		const std::string meshPath = scan ? "building/scan.obj"
+			: room						  ? "room/room-display.obj"
+										  : "building/demo.obj";
+		std::string texturePath	   = scan ? "building/scan-texture"
+			   : room					  ? "room/room.png"
+										  : "building/demo.png";
+		try {
+			auto resources = getRessourceProvider();
+			auto loaded	   = resources->loadModel(meshPath);
+			if (!loaded || loaded->getMeshes().empty()) {
+				throw std::runtime_error("Missing or empty triangle mesh");
+			}
+			const auto size = loaded->computeBoundingSize();
+			building::ViewState overview;
+			// The supplied room display already contains its inspection
+			// rotation.
+			if (room) {
+				overview.yawDegrees	  = 0;
+				overview.pitchDegrees = 0;
+			}
+			// Validate before changing the current model or its dimensions.
+			(void)overview.fitSize(size.getWidth(), size.getHeight(),
+								   size.getDepth());
+			if (!resources->loadImageMaterial(texturePath)) {
+				texturePath.clear();
+			}
+			_width		 = size.getWidth();
+			_height		 = size.getHeight();
+			_depth		 = size.getDepth();
+			_view		 = overview;
+			_initialView = overview;
+			_model->setMeshPath(meshPath).setTexturePath(texturePath);
+			_status->setContent(
+				scan	   ? (texturePath.empty() ? "Scan chargé - sans texture"
+												  : "Scan du bâtiment charge")
+					: room ? "Pièce scannée - modèle complet"
+						   : "Exemple fictif - ceci n'est pas votre bâtiment");
+			std::cout << "[building] loaded " << meshPath << '\n';
+			return true;
+		} catch (const std::exception &error) {
+			_status->setContent(
+				scan	   ? "Scan indisponible - vue précédente conservée"
+					: room ? "Pièce scannée indisponible"
+						   : "Impossible de charger le modèle d'exemple");
+			std::cerr << "[building] cannot load " << meshPath << ": "
+					  << error.what() << '\n';
+			return false;
+		}
+	}
+
+	void HackathonPage::presentBuilding(void)
+	{
+		// guillaume places the page after onEnter(). Read that placed
+		// orientation here so the controls work relative to the user on a
+		// headset too.
+		auto &registry = getComponentRegistry();
+		const auto pagePose =
+			registry
+				.getComponent<guillaume::components::Transform>(
+					_page->getIdentifier())
+				.getPose();
+		auto &transform =
+			registry.getComponent<guillaume::components::Transform>(
+				_model->getIdentifier());
+		auto pose		= transform.getPose();
+		const float yaw = _view.yawDegrees * std::numbers::pi_v<float> / 360.0f;
+		const float pitch =
+			_view.pitchDegrees * std::numbers::pi_v<float> / 360.0f;
+		const utility::graphic::OrientationF turn(0.0f, std::sin(yaw), 0.0f,
+												  std::cos(yaw));
+		const utility::graphic::OrientationF tilt(std::sin(pitch), 0.0f, 0.0f,
+												  std::cos(pitch));
+		pose.setOrientation(utility::graphic::OrientationF(
+			pagePose.getOrientation() * turn * tilt));
+		_page->setPose(pagePose);
+		_viewer->setPose(registry
+							 .getComponent<guillaume::components::Transform>(
+								 _viewer->getIdentifier())
+							 .getPose());
+		const auto viewportPose =
+			registry
+				.getComponent<guillaume::components::Transform>(
+					_viewport->getIdentifier())
+				.getPose();
+		const auto forward	   = pose.getOrientation().getForward();
+		const auto pageForward = pagePose.getOrientation().getForward();
+		const auto offset	   = _view.meshOffset(
+			 _width, _height, _depth, { forward[0], forward[1], forward[2] },
+			 { pageForward[0], pageForward[1], pageForward[2] });
+		const auto origin = viewportPose.getPosition();
+		pose.setPosition(utility::graphic::PositionF(
+			origin[0] + 190.0f + offset[0], origin[1] - 110.0f + offset[1],
+			origin[2] + offset[2]));
+		transform.setPose(pose);
+		_model->setFitSize(_view.fitSize(_width, _height, _depth));
+		const float scale = registry
+								.getComponent<guillaume::components::Mesh>(
+									_model->getIdentifier())
+								.scaleFor(_width, _height);
+		registry
+			.getComponent<guillaume::components::Bound>(_model->getIdentifier())
+			.setWidth(_width * scale)
+			.setHeight(_height * scale);
+		_readout->setContent(
+			"Rotation " + std::to_string(static_cast<int>(_view.yawDegrees))
+			+ " | Inclinaison "
+			+ std::to_string(static_cast<int>(_view.pitchDegrees)) + " | Zoom "
+			+ std::to_string(static_cast<int>(_view.zoom * 100.0f)) + "%");
 	}
 
 	void HackathonPage::onExit(void)
 	{
-		getEntityRegistry().clearEntities();
-		_root.reset();
-	}
+		context().presentScene = nullptr;
 
+		getEntityRegistry().clearEntities();
+		_model.reset();
+		_viewport.reset();
+		_status.reset();
+		_readout.reset();
+		_viewer.reset();
+		_page.reset();
+	}
 }	 // namespace app::scenes::gallery

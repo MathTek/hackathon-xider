@@ -53,6 +53,10 @@ namespace app
 		/// The status currently shown, so it is only pushed when it changes.
 		/// A scene clears it when it sets showStatus.
 		std::string shownStatus;
+
+		/// Optional scene presentation, called before the UI frame on both
+		/// hosts.
+		std::function<void(void)> presentScene;
 	};
 
 	/**

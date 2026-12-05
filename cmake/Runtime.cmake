@@ -47,9 +47,10 @@ add_custom_command(TARGET ${APP_NAME} POST_BUILD
 # The application's own files change all the time: copy them on every build,
 # so editing a script or an asset never needs a relink.
 add_custom_target(${APP_NAME}_files ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/assets
-        ${APP_RUNTIME_DIR}
+    COMMAND ${CMAKE_COMMAND}
+        -DSOURCE_DIR=${CMAKE_SOURCE_DIR}/assets
+        -DOUTPUT_DIR=${APP_RUNTIME_DIR}
+        -P ${CMAKE_SOURCE_DIR}/cmake/StageApplicationAssets.cmake
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/scripts
         ${APP_RUNTIME_DIR}/scripts

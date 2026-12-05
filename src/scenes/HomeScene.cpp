@@ -169,7 +169,7 @@ namespace app::scenes
 			entities::Button::Size::Small, false);
 
 		auto hackathon = buttonBuilder.makeIconButton(
-			_page, "Page du hackathon", "palette",
+			_page, "Explorer le bâtiment", "view_in_ar",
 			guillaume::components::Glyph::Style::Outlined,
 			[this]() {
 				goToScene<gallery::HackathonPage>();
