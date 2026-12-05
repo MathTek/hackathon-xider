@@ -261,16 +261,31 @@ namespace app::building
 
 			float floatValue()
 			{
-				const auto value  = token();
-				float number	  = 0;
-				const auto result = std::from_chars(
-					value.data(), value.data() + value.size(), number);
-				if (result.ec != std::errc {}
-					|| result.ptr != value.data() + value.size()
-					|| !std::isfinite(number)) {
+				const auto value = token();
+				// NDK 27's libc++ has no floating from_chars. Parse with the
+				// classic locale into double so float subnormals round-trip.
+				std::istringstream input { std::string(value) };
+				input.imbue(std::locale::classic());
+				double parsed = 0;
+				input >> parsed;
+				if (!input || input.peek() != std::char_traits<char>::eof()
+					|| !std::isfinite(parsed) || value.front() == '+')
 					malformed();
+				const double maximum = std::numeric_limits<float>::max();
+				// max_digits10 may print FLT_MAX slightly above its exact
+				// double value; accept only the half-ULP rounding interval.
+				if (std::abs(parsed) > maximum) {
+					const double halfUlp = std::ldexp(
+						maximum, -std::numeric_limits<float>::digits - 1);
+					if (std::abs(parsed) - maximum >= halfUlp)
+						malformed();
+					return std::copysign(std::numeric_limits<float>::max(),
+										 parsed);
 				}
-				return number;
+				const float result = static_cast<float>(parsed);
+				if (result == 0 && parsed != 0)
+					malformed();
+				return result;
 			}
 
 			std::string label(bool allowEmpty = false)

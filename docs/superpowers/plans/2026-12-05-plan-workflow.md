@@ -51,3 +51,9 @@ schemas 1 and 2, keeping the geometry-specific storage key unchanged.
 CI was disabled on the fork; it is now enabled. Formatting run 47525142136 passed;
 Build CI run 47525142140 started the three desktop jobs and Android packaging.
 The formatter traversal audit now includes src/building and excludes build/_deps.
+
+Android CI exposed an existing shared parser incompatibility: the pinned NDK 27.3
+libc++ deletes the floating `from_chars` overload. The parser now uses a classic-
+locale double stream and guarded float conversion, retaining finite extremes,
+subnormals, strict token validation and locale independence. This is an application
+fix; no dependency was patched.
