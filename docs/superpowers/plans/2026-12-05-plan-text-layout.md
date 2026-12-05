@@ -38,3 +38,13 @@ Ruling: tab switches rebuild only the fixed-height body in the next presentation
 callback. This avoids mutating ECS registries inside a button callback and avoids
 assuming that excluding children from a layout hides their render components.
 Canonical drafts remain in Context while old widgets are removed.
+
+Independent review found an evan integration defect: held camera-arrow events
+were mixed with native Shift+arrow input. A desktop platform adapter now removes
+only the pinned continuous-key prefix while editing; native callbacks retain
+modifiers, releases and OS repeats. The exact mixed-stream regression failed
+before the fix and passed afterward. Review recheck found no remaining issue.
+Strict build, all 17 CTests, the precision audit of 48 owned translation units
+and another 120-frame graphical smoke passed. Native macOS inspection at the
+default 1280x800 window confirmed bounded paths and the 120-byte instruction
+preview. Native Shift selection and accented clipboard paste were exercised.

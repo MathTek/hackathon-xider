@@ -112,3 +112,7 @@ add_test(NAME building.headset_mode COMMAND ${APP_NAME}_headset_mode_test)
 add_executable(${APP_NAME}_editable_text_test EditableTextTest.cpp)
 target_link_libraries(${APP_NAME}_editable_text_test PRIVATE ${APP_NAME}_core)
 add_test(NAME ui.editable_text COMMAND ${APP_NAME}_editable_text_test)
+
+add_executable(${APP_NAME}_desktop_text_input_test DesktopTextInputTest.cpp)
+target_link_libraries(${APP_NAME}_desktop_text_input_test PRIVATE ${APP_NAME}_core)
+add_test(NAME ui.desktop_text_input COMMAND ${APP_NAME}_desktop_text_input_test)

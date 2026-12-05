@@ -82,6 +82,7 @@
 #include "Application.hpp"
 #include "Frame.hpp"
 #include "ScriptingTour.hpp"
+#include "TextEditingPlatform.hpp"
 #include "scripting/Scripting.hpp"
 
 namespace
@@ -231,14 +232,17 @@ namespace
 		const auto height = static_cast<std::uint32_t>(settings.height);
 
 #if defined(__APPLE__)
-		return std::make_shared<evan::MacOsDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::MacOsDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #elif defined(__linux__)
-		return std::make_shared<evan::LinuxDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::LinuxDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #elif defined(_WIN32)
-		return std::make_shared<evan::WindowsDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::WindowsDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #else
 	#error "Unsupported platform: evan's GLFW backend is desktop only"
 #endif
