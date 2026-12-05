@@ -31,6 +31,7 @@
 #include "building/PointerInput.hpp"
 #include "building/CameraTour.hpp"
 #include "building/HeadsetMode.hpp"
+#include "ui/TextInput.hpp"
 
 /**
  * @file
@@ -85,6 +86,8 @@ namespace app
 		building::HeadsetMode headsetMode;	  ///< Runtime AR state; never a
 											  ///< tracked-camera override.
 		PlanExchange planExchange;	  ///< Plain file and navigation state.
+		ui::TextInputState
+			textInput;	  ///< Canonical drafts for bounded plan inputs.
 	};
 
 	/**

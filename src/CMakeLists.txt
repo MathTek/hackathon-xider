@@ -14,6 +14,9 @@
 add_library(${APP_NAME}_core STATIC
     AppContext.cpp
     Frame.cpp
+    ui/EditableText.cpp
+    ui/TextInput.cpp
+    ui/BoundedTextField.cpp
     building/Annotations.cpp
     building/PlanArchive.cpp
     building/CameraTour.cpp

@@ -127,6 +127,14 @@ Créer ce dossier avec `adb shell mkdir -p` s'il n'existe pas encore. Le documen
 est versionné et lisible comme texte ; ne pas le modifier à la main. Le partage
 copie le fichier, sans synchronisation automatique entre les appareils.
 
+Les chemins longs restent dans un champ de largeur fixe. Les flèches déplacent
+le curseur et font défiler le texte ; l’indication sous le champ signale les
+parties masquées. Début/Fin, Maj + flèches et les raccourcis de sélection,
+copie/coupe/collage (Cmd sur Mac, Ctrl ailleurs sur le bureau) agissent sur le
+chemin complet. Le curseur affiché ne fait pas partie du fichier enregistré.
+Le presse-papiers système est relié au bureau ; sans cette passerelle, les
+raccourcis utilisent seulement la copie locale à l’application.
+
 ## Donner des consignes aux étapes
 
 Dans **Fichiers**, la section **Étapes du parcours** permet de parcourir les

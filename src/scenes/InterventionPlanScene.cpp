@@ -77,22 +77,17 @@ namespace app::scenes
 		const auto path =
 			pathFromUtf8(exchange.directory.empty() ? "." : exchange.directory)
 			/ "intervention.xiderplan";
-		_path = fields.makeTextField(
-			_page, entities::TextField::Variant::Outlined,
-			"Fichier du plan (.xiderplan)", "", "", "", false, utf8Path(path));
-		_path->setOnFocus([] {
-			context().cameraInputEnabled = false;
-		});
-		_path->setOnBlur([] {
-			context().cameraInputEnabled = true;
-		});
-		_status = text.makeText(
-			_page,
+		context().textInput = {};
+		context().textInput.path.set(utf8Path(path));
+		_path = std::make_unique<ui::BoundedTextField>(
+			*this, _page, context().textInput, ui::TextTarget::FilePath,
+			"Fichier du plan (.xiderplan)", getRessourceProvider());
+		_status = std::make_unique<ui::WrappedText>(*this, _page, 560, 3,
+													getRessourceProvider());
+		_status->set(
 			exchange.document.empty()
 				? "Importe une copie valide du plan."
-				: "Le plan courant est conservé jusqu'à confirmation.",
-			guillaume::theme::TypeRole::BodySmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
+				: "Le plan courant est conservé jusqu'à confirmation.");
 		entities::View::Builder rows(registry, *_page);
 		auto actions =
 			rows.makeDefaultView(_page, utility::graphic::PoseF(), {});
@@ -108,8 +103,8 @@ namespace app::scenes
 		actions->setEntities({ button("Exporter",
 									  [this] {
 										  _candidate.clear();
-										  _exportPath =
-											  pathFromUtf8(_path->getText());
+										  _exportPath = pathFromUtf8(
+											  context().textInput.path.text());
 										  exportPlan(false);
 									  }),
 							   button("Importer",
@@ -130,7 +125,7 @@ namespace app::scenes
 				_hasPlan = true;
 			}
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 		auto stepTitle = text.makeText(
 			_page, "Étapes du parcours",
@@ -176,13 +171,14 @@ namespace app::scenes
 			_page, "Appliquer consigne",
 			[this] {
 				if (captureInstruction())
-					_status->setContent("Consigne appliquée ; elle sera "
-										"enregistrée au retour.");
+					_status->set("Consigne appliquée ; elle sera "
+								 "enregistrée au retour.");
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
-		_page->setEntities({ title, help, _path, actions, _status, stepTitle,
-							 _stepStatus, stepRow, _instruction, apply });
+		_page->setEntities({ title, help, _path->view(), actions,
+							 _status->view(), stepTitle, _stepStatus, stepRow,
+							 _instruction, apply });
 		showStep();
 		entities::Dialog::Builder dialogs(registry, *_page);
 		dialogs.addAction("Annuler", [this] {
@@ -195,8 +191,22 @@ namespace app::scenes
 		_confirmation = dialogs.makeDialog(
 			_page, entities::Dialog::Variant::Confirmation,
 			"Remplacer le plan ?", "Confirme le remplacement.");
-		context().pointer.enabled	 = false;
+		context().pointer.enabled = true;
+		context().presentScene	  = [this] {
+			   present();
+		};
 		context().cameraInputEnabled = true;
+	}
+	void InterventionPlanScene::present()
+	{
+		_path->setEnabled(!_confirmation->isVisible());
+		for (const auto &ray: context().pointer.releases)
+			_path->pick(ray);
+		context().pointer.releases.clear();
+		_path->present();
+		context().cameraInputEnabled =
+			context().textInput.active == ui::TextTarget::None
+			&& !_instruction->isFocused();
 	}
 	void InterventionPlanScene::exportPlan(bool replace)
 	{
@@ -208,19 +218,17 @@ namespace app::scenes
 				throw std::runtime_error("Aucun plan valide à exporter");
 			if (!replace && std::filesystem::exists(_exportPath)) {
 				_confirmation->setTitle("Remplacer le fichier ?");
-				_confirmation->setMessage(
-					"Le fichier choisi existe déjà. Confirmer remplace sa "
-					"copie du plan.");
+				_confirmation->setMessage("Le fichier sera remplacé.");
 				_confirmation->show();
 				return;
 			}
 			building::writePlanArchive(
 				_exportPath,
 				building::makePlanArchive(exchange.geometry, _draft), replace);
-			_status->setContent("Plan exporté. Le fichier peut être partagé "
-								"avec le même bâtiment.");
+			_status->set("Plan exporté. Le fichier peut être partagé "
+						 "avec le même bâtiment.");
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 	void InterventionPlanScene::importPlan()
@@ -228,19 +236,19 @@ namespace app::scenes
 		_candidate.clear();
 		try {
 			const auto &exchange = context().planExchange;
-			auto document =
-				building::readPlanArchive(pathFromUtf8(_path->getText()));
+			auto document		 = building::readPlanArchive(
+				   pathFromUtf8(context().textInput.path.text()));
 			const auto plan = building::parsePlanArchive(
 				document, exchange.geometry, exchange.diagonal);
 			_candidate = std::move(document);
 			_confirmation->setTitle("Remplacer le plan courant ?");
-			_confirmation->setMessage(
-				std::to_string(plan.annotations.size()) + " repères, "
-				+ std::to_string(plan.route.size())
-				+ " étapes. Confirmer remplace le plan de ce bâtiment.");
+			_confirmation->setMessage(std::to_string(plan.annotations.size())
+									  + " repères, "
+									  + std::to_string(plan.route.size())
+									  + " étapes. Le plan sera remplacé.");
 			_confirmation->show();
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 	bool InterventionPlanScene::captureInstruction()
@@ -251,7 +259,7 @@ namespace app::scenes
 		if (value == _draft.route[_step].instruction)
 			return true;
 		if (!building::setRouteInstruction(_draft, _step, value)) {
-			_status->setContent("Consigne trop longue ou texte invalide");
+			_status->set("Consigne trop longue ou texte invalide");
 			return false;
 		}
 		_changed = true;
@@ -312,7 +320,7 @@ namespace app::scenes
 											  _draft);
 			goToScene<gallery::HackathonPage>();
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 
@@ -329,6 +337,9 @@ namespace app::scenes
 	}
 	void InterventionPlanScene::onExit()
 	{
+		context().presentScene		 = {};
+		context().textInput			 = {};
+		context().pointer.enabled	 = false;
 		context().cameraInputEnabled = true;
 		context().pointer.releases.clear();
 		getEntityRegistry().clearEntities();

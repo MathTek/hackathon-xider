@@ -98,19 +98,35 @@ namespace
 		{
 			_context			= &context;
 			const auto dispatch = getEventCallback();
-			setEventCallback([this, &context, dispatch](auto &event) {
-				if (const auto key = std::dynamic_pointer_cast<
-						utility::event::KeyboardEvent>(event);
-					key && key->getIsDownEvent()
-					&& key->getKeycode()
-						== utility::event::KeyboardEvent::KeyCode::Escape) {
-					context.cameraTour.stop();
+			const app::ui::Clipboard clipboard {
+				[]() -> std::optional<std::string> {
+					const char *text = glfwGetClipboardString(nullptr);
+					return text ? std::optional<std::string>(text)
+								: std::nullopt;
+				},
+				[](const std::string &text) {
+					(void)glfwGetError(nullptr);
+					glfwSetClipboardString(nullptr, text.c_str());
+					return glfwGetError(nullptr) == GLFW_NO_ERROR;
 				}
-				app::building::capturePointer(context.pointer, event,
-											  getView());
-				if (dispatch)
-					dispatch(event);
-			});
+			};
+			setEventCallback(
+				[this, &context, dispatch, clipboard](auto &event) {
+					if (app::ui::captureTextInput(context.textInput, event,
+												  clipboard))
+						return;
+					if (const auto key = std::dynamic_pointer_cast<
+							utility::event::KeyboardEvent>(event);
+						key && key->getIsDownEvent()
+						&& key->getKeycode()
+							== utility::event::KeyboardEvent::KeyCode::Escape) {
+						context.cameraTour.stop();
+					}
+					app::building::capturePointer(context.pointer, event,
+												  getView());
+					if (dispatch)
+						dispatch(event);
+				});
 		}
 		/** @brief Keep input button state current while pinning the guided
 		 * pose. */
@@ -467,7 +483,9 @@ namespace
 			}
 			evanEngine->setShouldCaptureViewportInput(
 				services.settings.cameraControls
-				&& (context.cameraInputEnabled || context.cameraTour.busy()));
+				&& ((context.cameraInputEnabled
+					 && context.textInput.active == app::ui::TextTarget::None)
+					|| context.cameraTour.busy()));
 			evanEngine->advanceCamera(context, services.frame.deltaSeconds);
 			app::presentStatus(context);
 
