@@ -24,10 +24,30 @@
 #include <utility>
 #include <vector>
 #include <cstddef>
+#include <string_view>
+#include <utility/event/keyboard_event.hpp>
 #include "ui/TextInput.hpp"
 
 namespace app::desktop
 {
+	/// Match standard editing shortcuts to the printed letter of a native key.
+	inline void localizeEditingShortcut(utility::event::KeyboardEvent &event,
+										std::string_view keyName)
+	{
+		using Key			= utility::event::KeyboardEvent;
+		using Mod			= Key::KeyModifiers;
+		const bool shortcut = event.isModifierSet(Mod::Gui)
+			|| (event.isModifierSet(Mod::Ctrl) && !event.isModifierSet(Mod::Alt)
+				&& !event.isModifierSet(Mod::AltGr));
+		if (!shortcut || keyName.size() != 1)
+			return;
+		const char letter = keyName[0];
+		if (letter >= 'a' && letter <= 'z')
+			event.setKeycode(static_cast<Key::KeyCode>('A' + letter - 'a'));
+		else if (letter >= 'A' && letter <= 'Z')
+			event.setKeycode(static_cast<Key::KeyCode>(letter));
+	}
+
 	/// Preserve native text key repeats while the pinned platform also polls
 	/// camera keys.
 	template<class Base, class Backend> class TextEditingPlatform: public Base

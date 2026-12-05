@@ -111,23 +111,35 @@ namespace
 					return glfwGetError(nullptr) == GLFW_NO_ERROR;
 				}
 			};
-			setEventCallback(
-				[this, &context, dispatch, clipboard](auto &event) {
-					if (app::ui::captureTextInput(context.textInput, event,
-												  clipboard))
-						return;
+			setEventCallback([this, &context, dispatch,
+							  clipboard](auto &event) {
+				if (context.textInput.active != app::ui::TextTarget::None) {
 					if (const auto key = std::dynamic_pointer_cast<
-							utility::event::KeyboardEvent>(event);
-						key && key->getIsDownEvent()
-						&& key->getKeycode()
-							== utility::event::KeyboardEvent::KeyCode::Escape) {
-						context.cameraTour.stop();
+							utility::event::KeyboardEvent>(event)) {
+						const int code = static_cast<int>(key->getKeycode());
+						const char *name =
+							code >= GLFW_KEY_SPACE && code <= GLFW_KEY_LAST
+							? glfwGetKeyName(code, 0)
+							: nullptr;
+						if (name)
+							app::desktop::localizeEditingShortcut(*key, name);
 					}
-					app::building::capturePointer(context.pointer, event,
-												  getView());
-					if (dispatch)
-						dispatch(event);
-				});
+				}
+				if (app::ui::captureTextInput(context.textInput, event,
+											  clipboard))
+					return;
+				if (const auto key = std::dynamic_pointer_cast<
+						utility::event::KeyboardEvent>(event);
+					key && key->getIsDownEvent()
+					&& key->getKeycode()
+						== utility::event::KeyboardEvent::KeyCode::Escape) {
+					context.cameraTour.stop();
+				}
+				app::building::capturePointer(context.pointer, event,
+											  getView());
+				if (dispatch)
+					dispatch(event);
+			});
 		}
 		/** @brief Keep input button state current while pinning the guided
 		 * pose. */

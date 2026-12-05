@@ -48,3 +48,8 @@ Strict build, all 17 CTests, the precision audit of 48 owned translation units
 and another 120-frame graphical smoke passed. Native macOS inspection at the
 default 1280x800 window confirmed bounded paths and the 120-byte instruction
 preview. Native Shift selection and accented clipboard paste were exercised.
+
+Native AZERTY input exposed a second shortcut issue: the printed A arrives as
+physical GLFW Q. Desktop editing now resolves the current key name before
+handling command shortcuts. A French Q-to-A regression failed before the fix;
+plain-key and AltGr mappings remain untouched. Independent recheck passed.

@@ -85,6 +85,30 @@ int main()
 		dispatch();
 		require(input.path.cursor() == 4 && input.path.selected() == "ef",
 				"native key repeat must extend selection once");
+		auto localized = std::make_shared<Key>();
+		localized->setKeycode(Key::KeyCode::Q)
+			.setModifiers(Key::KeyModifiers::LeftGUI)
+			.setIsDownEvent(true);
+		app::desktop::localizeEditingShortcut(*localized, "a");
+		app::ui::captureTextInput(input, localized);
+		require(input.path.selected() == "abcdef",
+				"Cmd+A on a French keyboard must select the complete draft");
+		localized->setKeycode(Key::KeyCode::A);
+		app::desktop::localizeEditingShortcut(*localized, "q");
+		require(localized->getKeycode() == Key::KeyCode::Q,
+				"a printed Q must not trigger the physical A shortcut");
+		localized->setKeycode(Key::KeyCode::A)
+			.setModifiers(Key::KeyModifiers::Unknown);
+		app::desktop::localizeEditingShortcut(*localized, "q");
+		require(localized->getKeycode() == Key::KeyCode::A,
+				"plain keys must keep the original engine mapping");
+		localized->setModifiers(static_cast<Key::KeyModifiers>(
+			static_cast<unsigned>(Key::KeyModifiers::LeftCtrl)
+			| static_cast<unsigned>(Key::KeyModifiers::LeftAlt)));
+		app::desktop::localizeEditingShortcut(*localized, "v");
+		require(localized->getKeycode() == Key::KeyCode::A,
+				"AltGr text must not be reinterpreted as a clipboard shortcut");
+
 		input.active	   = app::ui::TextTarget::None;
 		const auto native  = key(Key::KeyModifiers::Unknown);
 		platform.callbacks = { native };
