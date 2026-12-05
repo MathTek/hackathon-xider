@@ -4,6 +4,10 @@
 # Compile database copied or linked at the root for editors
 /compile_commands.json
 
+# Scan input directories; display assets live under assets/.
+/Scène 1_lidarDataSet/
+/Pièce 1/
+
 # Python
 __pycache__/
 *.pyc
