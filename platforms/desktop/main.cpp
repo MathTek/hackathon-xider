@@ -122,6 +122,10 @@ namespace
 	std::shared_ptr<evan::IPlatform>
 		makePlatform(const app::scripting::Settings &settings)
 	{
+		// Use the linked loader when Homebrew is outside dlopen's search path.
+		// Workaround for https://github.com/etib-corp/evan/issues/212.
+		glfwInitVulkanLoader(vkGetInstanceProcAddr);
+
 		const auto width  = static_cast<std::uint32_t>(settings.width);
 		const auto height = static_cast<std::uint32_t>(settings.height);
 
