@@ -258,4 +258,12 @@ namespace app::scenes::gallery
 		void onEnter(void) override;
 	};
 
+	/// Page Hackathon
+	class HackathonPage: public Page
+	{
+		public:
+		using Page::Page;
+		void onEnter(void) override;
+	};
+
 }	 // namespace app::scenes::gallery

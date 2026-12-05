@@ -47,6 +47,7 @@ namespace app
 		scenes::gallery::ContainersPage, scenes::gallery::ListsPage,
 		scenes::gallery::FeedbackPage, scenes::gallery::NavigationPage,
 		scenes::gallery::DrawerPage, scenes::gallery::MeshPage,
-		scenes::gallery::ThemePage, scenes::gallery::StoragePage>;
+		scenes::gallery::ThemePage, scenes::gallery::StoragePage,
+		scenes::gallery::HackathonPage>;
 
 }	 // namespace app
