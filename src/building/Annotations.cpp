@@ -278,8 +278,8 @@ namespace app::building
 						maximum, -std::numeric_limits<float>::digits - 1);
 					if (std::abs(parsed) - maximum >= halfUlp)
 						malformed();
-					return std::copysign(std::numeric_limits<float>::max(),
-										 parsed);
+					return parsed < 0 ? -std::numeric_limits<float>::max()
+									  : std::numeric_limits<float>::max();
 				}
 				const float result = static_cast<float>(parsed);
 				if (result == 0 && parsed != 0)
