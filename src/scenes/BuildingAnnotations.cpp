@@ -656,7 +656,7 @@ namespace app::scenes
 						registry.getComponent<components::Transform>(id)
 							.getPose(),
 						registry.getComponent<components::Bound>(id),
-						utility::math::Vector2F({ 0, 0 })))
+						guillaume::systems::hitMargin(registry, id)))
 					return;
 			}
 		} catch (const std::invalid_argument &) {

@@ -280,7 +280,7 @@ int main(void)
 				.setPose(utility::graphic::PoseF(
 					utility::graphic::PositionF(
 						ray.origin[0] + ray.direction[0] * 0.99f - 5,
-						ray.origin[1] + ray.direction[1] * 0.99f + 5,
+						ray.origin[1] + ray.direction[1] * 0.99f + 43,
 						ray.origin[2] + ray.direction[2] * 0.99f),
 					utility::graphic::OrientationF()));
 			registry
@@ -290,9 +290,9 @@ int main(void)
 				.setHeight(40);
 			app::context().pointer.releases.push_back(ray);
 			app::presentStatus(app::context());
-			require(
-				movedStorage.getItem(key) == before,
-				"UI controls over a translated surface must not place markers");
+			require(movedStorage.getItem(key) == before,
+					"UI accessibility targets over a translated surface must "
+					"not place markers");
 			if (control == "X -") {
 				press(moved, "Fichiers");
 				auto &exchange = app::context().planExchange;
