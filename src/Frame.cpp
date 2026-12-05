@@ -59,6 +59,9 @@ namespace app
 
 	void presentStatus(Context &context)
 	{
+		if (context.presentScene) {
+			context.presentScene();
+		}
 		const std::string &status = context.scripting.frame.status;
 
 		if (context.showStatus && status != context.shownStatus) {

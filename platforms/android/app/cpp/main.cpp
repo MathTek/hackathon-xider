@@ -84,6 +84,25 @@
 
 namespace
 {
+	/** @brief Host engine that also queues annotation selection rays. */
+	class AnnotationEngine final: public evan::Engine
+	{
+		public:
+		using evan::Engine::Engine;
+
+		/** @brief Preserve guillaume's dispatcher while observing pointer
+		 * events. */
+		void relayAnnotationInput(app::Context &context)
+		{
+			const auto dispatch = getEventCallback();
+			setEventCallback([this, &context, dispatch](auto &event) {
+				app::building::capturePointer(context.pointer, event,
+											  getView());
+				if (dispatch)
+					dispatch(event);
+			});
+		}
+	};
 	/// Tag of the application's own lines in `adb logcat`.
 	constexpr const char *logTag = APP_NAME;
 
@@ -335,8 +354,10 @@ namespace
 		// matching features in AndroidManifest.xml.
 
 		// The scenes are listed in src/Application.hpp.
-		app::Application application(
-			resources, std::make_unique<evan::Engine>(resources, platform));
+		auto engine = std::make_unique<AnnotationEngine>(resources, platform);
+		auto *evanEngine = engine.get();
+		app::Application application(resources, std::move(engine));
+		evanEngine->relayAnnotationInput(context);
 
 		if (scripted) {
 			// A script whose start hook failed gets no other call.
@@ -380,6 +401,8 @@ namespace
 				// No script: the host writes what scripts/app.py writes.
 				app::writeDefaultStatus(services.frame);
 			}
+			evanEngine->setShouldCaptureViewportInput(
+				context.cameraInputEnabled);
 			app::presentStatus(context);
 
 			// One guillaume frame: events, layout, render, present.

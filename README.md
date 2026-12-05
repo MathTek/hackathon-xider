@@ -1,5 +1,9 @@
 # Getting started
 
+For the hackathon building viewer, start with
+[the import and viewing guide](docs/building-viewer.md). It works with a
+fictitious example while the real building scan is being prepared.
+
 A ready-to-develop application built on the three XIDER libraries. It runs on
 desktop (macOS, Linux, Windows) and on Meta headsets (Android, OpenXR):
 

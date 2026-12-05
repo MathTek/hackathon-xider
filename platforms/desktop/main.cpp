@@ -75,6 +75,7 @@
 #include <mais/ScriptRuntime.hpp>
 
 #include <utility/ressource_provider.hpp>
+#include <utility/event/keyboard_event.hpp>
 #include <utility/system_io/default_system_io.hpp>
 
 #include "AppContext.hpp"
@@ -85,6 +86,90 @@
 
 namespace
 {
+	/** @brief Host engine that also queues annotation selection rays. */
+	class AnnotationEngine final: public evan::Engine
+	{
+		public:
+		using evan::Engine::Engine;
+
+		/** @brief Preserve guillaume's dispatcher while observing pointer
+		 * events. */
+		void relayAnnotationInput(app::Context &context)
+		{
+			_context			= &context;
+			const auto dispatch = getEventCallback();
+			setEventCallback([this, &context, dispatch](auto &event) {
+				if (const auto key = std::dynamic_pointer_cast<
+						utility::event::KeyboardEvent>(event);
+					key && key->getIsDownEvent()
+					&& key->getKeycode()
+						== utility::event::KeyboardEvent::KeyCode::Escape) {
+					context.cameraTour.stop();
+				}
+				app::building::capturePointer(context.pointer, event,
+											  getView());
+				if (dispatch)
+					dispatch(event);
+			});
+		}
+		/** @brief Keep input button state current while pinning the guided
+		 * pose. */
+		void update() override
+		{
+			const auto guided = _context && _context->cameraTour.busy()
+				? std::optional(getView().getPose())
+				: std::nullopt;
+			evan::Engine::update();
+			if (guided) {
+				// evan drops button releases when viewport capture is disabled.
+				// Consume events normally and discard their guided camera
+				// motion.
+				auto view = getView();
+				view.setPose(*guided);
+				_swapchainContext->setView(0, view);
+			} else if (_context) {
+				// UI callbacks run after update; snapshot their actual start
+				// view.
+				advanceCamera(*_context, 0);
+			}
+		}
+		/** @brief Exchange plain camera state with the shared route controller.
+		 */
+		void advanceCamera(app::Context &context, double deltaSeconds)
+		{
+			auto &tour			 = context.cameraTour;
+			const bool supported = _swapchainContext->getViewCount() == 1;
+			tour.setSupported(supported);
+			if (!supported)
+				return;
+			auto view			= getView();
+			const auto pose		= view.getPose();
+			const auto position = pose.getPosition();
+			const auto rotation = pose.getOrientation();
+			app::building::CameraFrame frame;
+			frame.pose.position	   = { position[0], position[1], position[2] };
+			frame.pose.orientation = { rotation.x, rotation.y, rotation.z,
+									   rotation.w };
+			frame.verticalFov	   = view.getVerticalFovRadians();
+			frame.horizontalFov	   = view.getHorizontalFovRadians();
+			frame.nearPlane		   = view.getNearPlane();
+			frame.farPlane		   = view.getFarPlane();
+			if (!tour.observe(frame))
+				return;
+			if (const auto next = tour.advance(deltaSeconds)) {
+				const auto &p = next->position;
+				const auto &q = next->orientation;
+				view.setPose(utility::graphic::PoseF(
+					utility::graphic::PositionF(p[0], p[1], p[2]),
+					utility::graphic::OrientationF(q[0], q[1], q[2], q[3])));
+				_swapchainContext->setView(0, view);
+			}
+		}
+
+		private:
+		app::Context *_context =
+			nullptr;	///< Host state, outlives this engine.
+	};
 	/// Python module holding the hooks: scripts/app.py.
 	constexpr std::string_view scriptModule = "app";
 
@@ -122,6 +207,10 @@ namespace
 	std::shared_ptr<evan::IPlatform>
 		makePlatform(const app::scripting::Settings &settings)
 	{
+		// Use the linked loader when Homebrew is outside dlopen's search path.
+		// Workaround for https://github.com/etib-corp/evan/issues/212.
+		glfwInitVulkanLoader(vkGetInstanceProcAddr);
+
 		const auto width  = static_cast<std::uint32_t>(settings.width);
 		const auto height = static_cast<std::uint32_t>(settings.height);
 
@@ -323,14 +412,14 @@ namespace
 
 		utility::DefaultSystemIO systemIo;
 		auto resources = std::make_shared<utility::RessourceProvider>(systemIo);
-		auto engine	   = std::make_unique<evan::Engine>(
+		auto engine	   = std::make_unique<AnnotationEngine>(
 			   resources, makePlatform(services.settings),
 			   makeRenderSettings(services.settings));
 
 		// The engine settings the script proposed in configure(). guillaume
 		// owns the engine from the next statement on; the pointer stays
 		// valid as long as the application.
-		evan::Engine *evanEngine = engine.get();
+		auto *evanEngine = engine.get();
 		evanEngine->setTargetFps(
 			static_cast<float>(services.settings.targetFps));
 		evanEngine->setShouldCaptureViewportInput(
@@ -338,6 +427,7 @@ namespace
 
 		// The scenes are listed in src/Application.hpp.
 		app::Application application(resources, std::move(engine));
+		evanEngine->relayAnnotationInput(context);
 
 		// A session whose start hook failed does not enter its loop.
 		const mais::CallReport started = runtime.callOptional(
@@ -366,6 +456,10 @@ namespace
 			if (updated) {
 				reportScriptError("on_update", updated.error);
 			}
+			evanEngine->setShouldCaptureViewportInput(
+				services.settings.cameraControls
+				&& (context.cameraInputEnabled || context.cameraTour.busy()));
+			evanEngine->advanceCamera(context, services.frame.deltaSeconds);
 			app::presentStatus(context);
 
 			// One guillaume frame: events, layout, render, present.

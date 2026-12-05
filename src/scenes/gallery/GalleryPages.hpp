@@ -33,11 +33,13 @@
 #include <guillaume/entities/button.hpp>
 #include <guillaume/entities/text.hpp>
 #include <guillaume/entities/view.hpp>
+#include <guillaume/entities/mesh.hpp>
 
 #include <utility/graphic/color.hpp>
 #include <utility/graphic/pose.hpp>
 
 #include "scenes/HomeScene.hpp"
+#include "building/ViewState.hpp"
 
 /**
  * @file
@@ -64,6 +66,11 @@
  * `[gallery]` line on standard output, so a click that has no visible effect
  * can still be checked.
  */
+
+namespace app::scenes
+{
+	class BuildingAnnotations;
+}
 
 namespace app::scenes::gallery
 {
@@ -258,20 +265,50 @@ namespace app::scenes::gallery
 		void onEnter(void) override;
 	};
 
-	/// A spacious view of the intervention room, outside the widget gallery.
+	/** @brief Building overview shared by desktop and Meta headsets. */
 	class HackathonPage: public guillaume::Scene
 	{
 		public:
-		using guillaume::Scene::Scene;
-
-		/** @brief Build the room view and its navigation. */
+		/** @brief Keep the shared scene storage for the intervention plan. */
+		HackathonPage(std::shared_ptr<utility::RessourceProvider> resources,
+					  guillaume::LocalStorage &storage,
+					  guillaume::SessionStorage &session);
+		/** @brief Remove any active presentation callback before destruction.
+		 */
+		~HackathonPage() override;
+		/** @brief Build the overview and load the scan or the example. */
 		void onEnter(void) override;
-
-		/** @brief Remove everything built by onEnter(). */
+		/** @brief Release widgets and remove the presentation callback. */
 		void onExit(void) override;
 
 		private:
-		std::shared_ptr<guillaume::entities::View> _root;
+		enum class BuildingSource { Example, Room, Scan };
+		/** @brief Load a packaged model; a failure preserves the current view.
+		 */
+		bool loadBuilding(BuildingSource source);
+		/** @brief Apply the overview relative to the page's placed orientation.
+		 */
+		void presentBuilding(void);
+
+		guillaume::LocalStorage &_storage;	  ///< Model-keyed plan storage.
+		std::unique_ptr<BuildingAnnotations>
+			_annotations;	 ///< Annotation tools.
+		std::shared_ptr<guillaume::entities::View> _page;	 ///< Root row.
+		std::shared_ptr<guillaume::entities::View>
+			_viewer;	///< Viewer column.
+		std::shared_ptr<guillaume::entities::View>
+			_viewport;	  ///< Fixed model area.
+		std::shared_ptr<guillaume::entities::Mesh>
+			_model;	   ///< Model in the overview.
+		std::shared_ptr<guillaume::entities::Text> _status;	   ///< Load result.
+		std::shared_ptr<guillaume::entities::Text>
+			_readout;	 ///< View settings.
+		building::ViewState
+			_initialView;			  ///< Initial orientation for the model.
+		building::ViewState _view;	  ///< Bounded overview controls.
+		float _width  = 1.0f;		  ///< Model width in file units.
+		float _height = 1.0f;		  ///< Model height in file units.
+		float _depth  = 1.0f;		  ///< Model depth in file units.
 	};
 
 }	 // namespace app::scenes::gallery
