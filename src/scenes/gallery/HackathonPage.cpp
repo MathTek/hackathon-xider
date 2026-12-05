@@ -158,28 +158,32 @@ namespace app::scenes::gallery
 		auto left = rotationButtons.makeButton(
 			rotationRow, "Gauche",
 			[this]() {
-				_view.turn(-15.0f);
+				if (_annotations->canChangeView())
+					_view.turn(-15.0f);
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		auto right = rotationButtons.makeButton(
 			rotationRow, "Droite",
 			[this]() {
-				_view.turn(15.0f);
+				if (_annotations->canChangeView())
+					_view.turn(15.0f);
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		auto up = rotationButtons.makeButton(
 			rotationRow, "Haut",
 			[this]() {
-				_view.tilt(15.0f);
+				if (_annotations->canChangeView())
+					_view.tilt(15.0f);
 			},
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		auto down = rotationButtons.makeButton(
 			rotationRow, "Bas",
 			[this]() {
-				_view.tilt(-15.0f);
+				if (_annotations->canChangeView())
+					_view.tilt(-15.0f);
 			},
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
@@ -190,21 +194,24 @@ namespace app::scenes::gallery
 		auto smaller = zoomButtons.makeButton(
 			zoomRow, "Zoom -",
 			[this]() {
-				_view.zoomBy(0.8f);
+				if (_annotations->canChangeView())
+					_view.zoomBy(0.8f);
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		auto larger = zoomButtons.makeButton(
 			zoomRow, "Zoom +",
 			[this]() {
-				_view.zoomBy(1.25f);
+				if (_annotations->canChangeView())
+					_view.zoomBy(1.25f);
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		auto reset = zoomButtons.makeButton(
 			zoomRow, "Réinitialiser",
 			[this]() {
-				_view = _initialView;
+				if (_annotations->canChangeView())
+					_view = _initialView;
 			},
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);

@@ -88,6 +88,23 @@ parcours vide. Si un repère utilisé dans le tracé est supprimé, le parcours 
 également effacé et le panneau le signale, pour éviter de relier deux étapes à
 travers une étape supprimée. Les mêmes protections de sauvegarde s’appliquent.
 
+## Suivre le parcours avec la caméra
+
+Sur ordinateur, choisir **Terminer** après le tracé, puis **Suivre**. La caméra
+cadre le premier point depuis sa surface. La barre flottante affiche le numéro
+d’étape et le nom du repère, ou « Point intermédiaire ».
+
+- **Suivante** et **Précédente** cadrent les étapes une par une, avec une
+  transition progressive. La visite attend une commande à chaque étape.
+- **Quitter** ou **Échap** ramène la caméra à sa position et orientation de départ.
+- Pendant la visite et le retour, le déplacement libre, les transformations du
+  modèle, le changement de bâtiment et l’édition du plan sont suspendus.
+
+Le suivi conserve le parcours et ses données enregistrées. Il cadre les points
+de la maquette : les déplacements entre les cadrages ne calculent ni collisions
+ni passages praticables. Sur Meta Quest, le suivi automatique est indisponible ;
+le casque conserve sa caméra suivie physiquement.
+
 ## Préparer le scan du collègue
 
 Demander un export **OBJ avec faces triangulées**, orienté avec **Y vers le haut**.
@@ -150,7 +167,7 @@ Voir `platforms/android/README.md` pour les prérequis Android.
 - La vue est une maquette redimensionnée pour l'exploration, sans échelle
   métrique ni calage sur le bâtiment physique.
 - Le casque conserve le mode VR du starter. Le passthrough, les ancrages AR
-  et l’enchaînement des étapes d’intervention restent les étapes suivantes.
+  et le guidage des étapes dans le casque restent à réaliser.
 - Les zones sont des cercles orientés selon la surface à leur centre ; elles
   ne se déforment pas pour épouser les angles ou les courbes du scan.
 - Simplifier les scans lourds et mesurer les performances sur l'appareil cible.
@@ -169,6 +186,9 @@ les commandes d’édition et la conservation des données après un échec de s
 Ils vérifient aussi l’ordre des parcours, leurs références aux repères, la lecture
 des anciens plans et les extrémités des segments réellement produits par le moteur
 de rendu, y compris après rotation et changement d’échelle.
+Le suivi caméra couvre les transitions, les limites d’étapes, les lentilles
+invalides, la restauration initiale et les clics sur la barre flottante après
+rotation, avec conservation du plan et blocage de l’édition pendant la visite.
 Le test graphique manuel reste distinct :
 
 ```sh

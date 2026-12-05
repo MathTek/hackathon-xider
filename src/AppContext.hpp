@@ -27,6 +27,7 @@
 
 #include "scripting/Services.hpp"
 #include "building/PointerInput.hpp"
+#include "building/CameraTour.hpp"
 
 /**
  * @file
@@ -63,6 +64,9 @@ namespace app
 		building::PointerInput pointer;
 		/// Disabled while an annotation name field has keyboard focus.
 		bool cameraInputEnabled = true;
+		/// Guided camera state and plain view requests consumed by the desktop
+		/// host.
+		building::CameraTour cameraTour;
 	};
 
 	/**

@@ -44,6 +44,10 @@ add_executable(${APP_NAME}_annotations_test AnnotationsTest.cpp
     ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
 target_include_directories(${APP_NAME}_annotations_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME building.annotations COMMAND ${APP_NAME}_annotations_test)
+add_executable(${APP_NAME}_camera_tour_test CameraTourTest.cpp
+    ${CMAKE_SOURCE_DIR}/src/building/CameraTour.cpp)
+target_include_directories(${APP_NAME}_camera_tour_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME building.camera_tour COMMAND ${APP_NAME}_camera_tour_test)
 add_executable(${APP_NAME}_route_test RouteTest.cpp
     ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
 target_include_directories(${APP_NAME}_route_test PRIVATE ${CMAKE_SOURCE_DIR}/src)

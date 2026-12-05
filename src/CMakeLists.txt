@@ -15,9 +15,11 @@ add_library(${APP_NAME}_core STATIC
     AppContext.cpp
     Frame.cpp
     building/Annotations.cpp
+    building/CameraTour.cpp
     building/PointerInput.cpp
     scenes/BuildingAnnotations.cpp
     scenes/RouteVisuals.cpp
+    scenes/RouteCamera.cpp
     scenes/HomeScene.cpp
     scenes/gallery/Page.cpp
     scenes/gallery/ButtonsPage.cpp

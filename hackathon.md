@@ -42,6 +42,9 @@ Le panneau place des accès et des zones à risque circulaires sur les surfaces,
 avec un nom et un rayon réglable. Un parcours manuel relie les repères dans l’ordre
 choisi et accepte des points intermédiaires. Le tracé affiche des flèches et des
 étapes numérotées. Les modifications sont sauvegardées localement par géométrie.
+Sur ordinateur, « Suivre » cadre chaque étape avec une transition de caméra.
+Une barre flottante permet d’avancer, de revenir et de quitter ; Échap restaure
+aussi la vue initiale. L’édition du plan est suspendue pendant la visite.
 
 Les deux hôtes utilisent la même scène dans `src/Application.hpp`. Les ressources
 sont copiées à côté de l’exécutable pendant la compilation. Le guide

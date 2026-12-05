@@ -31,6 +31,7 @@
 #include <guillaume/entities/text.hpp>
 #include <guillaume/entities/text_field.hpp>
 #include <guillaume/entities/view.hpp>
+#include <guillaume/entities/button.hpp>
 #include <utility/graphic/model.hpp>
 
 #include "building/Annotations.hpp"
@@ -38,6 +39,7 @@
 namespace app::scenes
 {
 	class RouteVisuals;
+	class RouteCamera;
 	/** @brief Surface annotation tools and saved plan for the building viewer.
 	 */
 	class BuildingAnnotations
@@ -57,6 +59,9 @@ namespace app::scenes
 		/** @brief Block a model switch if a save failed and edits would be
 		 * lost. */
 		bool canSwitchModel(void);
+		/** @brief Keep the inspected geometry fixed until camera restoration.
+		 */
+		bool canChangeView(void);
 		/** @brief Load the plan keyed by this model's actual geometry. */
 		bool setModel(const utility::graphic::Model &model);
 		/** @brief Position markers and process queued surface clicks for this
@@ -109,6 +114,10 @@ namespace app::scenes
 			_name;	  ///< Name applied explicitly by the user.
 		std::unique_ptr<RouteVisuals>
 			_routeVisuals;	  ///< Ordered path geometry.
+		std::unique_ptr<RouteCamera>
+			_routeCamera;	 ///< Guided camera and toolbar.
+		std::shared_ptr<guillaume::entities::Button>
+			_routeAction;	 ///< Finish or follow.
 		std::shared_ptr<guillaume::entities::Text>
 			_routeReadout;	  ///< Route length in steps.
 		std::vector<building::Triangle>

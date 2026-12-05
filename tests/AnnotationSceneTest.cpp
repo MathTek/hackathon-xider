@@ -163,6 +163,42 @@ namespace
 		throw std::runtime_error("Model entity missing");
 	}
 
+	void clickHud(Page &page, const std::string &name)
+	{
+		auto &camera	  = app::context().cameraTour;
+		const auto &frame = camera.frame();
+		const auto &q	  = frame.pose.orientation;
+		const utility::graphic::OrientationF orientation(q[0], q[1], q[2],
+														 q[3]);
+		for (const auto &entity: page.getEntitiesBreadthFirst()) {
+			auto &registry = page.getComponentRegistry();
+			if (!registry.hasComponent<guillaume::components::Text>(
+					entity->getIdentifier()))
+				continue;
+			if (registry
+					.getComponent<guillaume::components::Text>(
+						entity->getIdentifier())
+					.getContent()
+				!= name)
+				continue;
+			const auto pose =
+				registry
+					.getComponent<guillaume::components::Transform>(
+						entity->getIdentifier())
+					.getPose();
+			const auto point = pose.getPosition()
+				+ orientation.getRight() * 20.0f - orientation.getUp() * 6.0f;
+			app::context().pointer.releases.push_back(
+				{ frame.pose.position,
+				  { point[0] - frame.pose.position[0],
+					point[1] - frame.pose.position[1],
+					point[2] - frame.pose.position[2] } });
+			app::presentStatus(app::context());
+			return;
+		}
+		throw std::runtime_error("HUD label not found: " + name);
+	}
+
 	void enter(Page &page, const utility::graphic::ViewF &view)
 	{
 		page.onEnter();
@@ -258,7 +294,53 @@ int main(void)
 				"undo must remove only the last route step");
 		press(page, "+ repère");
 		press(page, "Terminer");
+		// Camera following is transient: it must never change the saved plan.
+		auto &camera = app::context().cameraTour;
+		app::building::CameraFrame cameraFrame;
+		const auto eye			  = view.getPose().getPosition();
+		cameraFrame.pose.position = { eye[0], eye[1], eye[2] };
+		camera.setSupported(true);
+		camera.observe(cameraFrame);
+		const auto beforeTour = *storage.getItem(key);
+		press(page, "Suivre");
+		require(
+			camera.active() && camera.step() == 0 && !camera.needsFocus(),
+			"following must request a camera focus for the first route point");
+		for (int frame = 0; frame < 8; ++frame)
+			(void)camera.advance(0.1);
+		app::presentStatus(app::context());
+		require(camera.frame().pose.position != cameraFrame.pose.position,
+				"following must move the camera toward the selected surface");
+		clickHud(page, "Suivante");
+		require(camera.step() == 1,
+				"the floating next control must select the next route step");
+		clickHud(page, "Précédente");
+		require(
+			camera.step() == 0,
+			"the floating previous control must select the prior route step");
+		press(page, "Risque");
+		clickBuilding(page, view, resources);
+		press(page, "Pièce scannée");
+		press(page, "Effacer tracé");
+		require(storage.getItem(key) == beforeTour,
+				"guided viewing must block plan edits and model changes");
+		clickHud(page, "Quitter");
+		require(
+			!camera.active() && camera.busy(),
+			"quitting must retain camera ownership until restoration finishes");
+		for (int tick = 0; tick < 8; ++tick)
+			(void)camera.advance(0.1);
+		app::presentStatus(app::context());
+		require(!camera.busy()
+					&& camera.frame().pose.position
+						== cameraFrame.pose.position,
+				"leaving the tour must restore the initial camera pose");
+		press(page, "Suivre");
+		(void)camera.advance(0.1);
 		page.onExit();
+		(void)camera.advance(0);
+		require(!camera.busy(),
+				"scene teardown must release and restore a guided camera");
 		enter(page, view);
 		bool lastRouteLabel = false;
 		for (const auto &entity: page.getEntitiesBreadthFirst()) {

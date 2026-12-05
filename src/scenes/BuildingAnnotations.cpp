@@ -43,6 +43,7 @@
 
 #include "AppContext.hpp"
 #include "scenes/RouteVisuals.hpp"
+#include "scenes/RouteCamera.hpp"
 
 namespace app::scenes
 {
@@ -103,6 +104,21 @@ namespace app::scenes
 	std::shared_ptr<entities::View> BuildingAnnotations::buildPanel(
 		const std::shared_ptr<entities::View> &parent)
 	{
+		_routeCamera = std::make_unique<RouteCamera>(
+			_scene, parent, _plan,
+			[this](const std::string &message) {
+				_message = message;
+				refresh();
+			},
+			[this] {
+				_mode = Mode::Select;
+				context().pointer.releases.clear();
+				_message.clear();
+				refresh();
+			},
+			[this](std::uint64_t id) {
+				select(id);
+			});
 		auto &registry = _scene.getComponentRegistry();
 		entities::View::Builder builder(registry, *parent);
 		auto panel = builder.makeColorView(
@@ -206,6 +222,12 @@ namespace app::scenes
 			guillaume::theme::TypeRole::BodySmall,
 			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
 		auto tracing = row();
+		_routeAction = button(tracing, "Suivre", [this] {
+			if (_mode == Mode::Route)
+				setMode(Mode::Select);
+			else
+				_routeCamera->start();
+		});
 		tracing->setEntities({ button(tracing, "Tracer",
 									  [this] {
 										  setMode(Mode::Route);
@@ -214,9 +236,7 @@ namespace app::scenes
 									  [this] {
 										  addSelectedToRoute();
 									  }),
-							   button(tracing, "Terminer", [this] {
-								   setMode(Mode::Select);
-							   }) });
+							   _routeAction });
 		auto routeActions = row();
 		routeActions->setEntities(
 			{ button(routeActions, "Retirer point",
@@ -235,9 +255,20 @@ namespace app::scenes
 
 	bool BuildingAnnotations::canSwitchModel(void)
 	{
+		if (!canChangeView())
+			return false;
 		if (!_dirty)
 			return true;
 		_message = "Enregistre le plan avant de changer";
+		refresh();
+		return false;
+	}
+
+	bool BuildingAnnotations::canChangeView(void)
+	{
+		if (!context().cameraTour.busy())
+			return true;
+		_message = "Quitte le suivi pour modifier la vue";
 		refresh();
 		return false;
 	}
@@ -337,6 +368,8 @@ namespace app::scenes
 
 	void BuildingAnnotations::setMode(Mode mode)
 	{
+		if (!canChangeView())
+			return;
 		if (_readOnly && mode != Mode::Select)
 			return;
 		_mode = mode;
@@ -369,6 +402,8 @@ namespace app::scenes
 
 	void BuildingAnnotations::rename(void)
 	{
+		if (!canChangeView())
+			return;
 		if (_readOnly)
 			return;
 		if (!building::renameAnnotation(_plan, _selected, _name->getText())) {
@@ -382,6 +417,8 @@ namespace app::scenes
 
 	void BuildingAnnotations::resize(float factor)
 	{
+		if (!canChangeView())
+			return;
 		if (_readOnly)
 			return;
 		const auto annotation = selected();
@@ -398,6 +435,8 @@ namespace app::scenes
 
 	void BuildingAnnotations::erase(void)
 	{
+		if (!canChangeView())
+			return;
 		const auto routeSize = _plan.route.size();
 		if (_readOnly || !building::eraseAnnotation(_plan, _selected))
 			return;
@@ -423,6 +462,8 @@ namespace app::scenes
 
 	void BuildingAnnotations::addSelectedToRoute(void)
 	{
+		if (!canChangeView())
+			return;
 		if (_readOnly)
 			return;
 		if (!building::appendRouteAnnotation(_plan, _selected)) {
@@ -438,12 +479,16 @@ namespace app::scenes
 
 	void BuildingAnnotations::undoRoute(void)
 	{
+		if (!canChangeView())
+			return;
 		if (!_readOnly && building::undoRoute(_plan))
 			routeChanged();
 	}
 
 	void BuildingAnnotations::clearRoute(void)
 	{
+		if (!canChangeView())
+			return;
 		if (_readOnly || !building::clearRoute(_plan))
 			return;
 		_mode = Mode::Select;
@@ -475,6 +520,11 @@ namespace app::scenes
 	{
 		if (!_hint)
 			return;
+		_routeAction->setLabelContent(_mode == Mode::Route ? "Terminer"
+														   : "Suivre");
+		const bool busy = context().cameraTour.busy();
+		if (_name->isDisabled() != busy)
+			_name->setDisabled(busy);
 		_hint->setContent(
 			!_message.empty()			? _message
 				: _mode == Mode::Access ? "Clique pour placer un accès"
@@ -634,8 +684,14 @@ namespace app::scenes
 			return;
 		auto releases = std::move(context().pointer.releases);
 		context().pointer.releases.clear();
-		for (const auto &ray: releases)
-			pick(ray, worldModel, scale);
+		for (const auto &ray: releases) {
+			if (context().cameraTour.busy())
+				_routeCamera->handlePointer(ray);
+			else
+				pick(ray, worldModel, scale);
+		}
+		if (_name->isDisabled() != context().cameraTour.busy())
+			refresh();
 		auto &registry = _scene.getComponentRegistry();
 		for (const auto &visual: _visuals) {
 			const auto found =
@@ -695,5 +751,7 @@ namespace app::scenes
 		}
 		_routeVisuals->present(_plan, worldModel, _localCenter, scale,
 							   pageOrientation);
+		_routeCamera->present(worldModel, _localCenter, scale, _diagonal,
+							  pageOrientation);
 	}
 }	 // namespace app::scenes
