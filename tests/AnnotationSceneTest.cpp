@@ -411,10 +411,10 @@ int main(void)
 		app::presentStatus(app::context());
 		require(camera.frame().pose.position != cameraFrame.pose.position,
 				"following must move the camera toward the selected surface");
-		clickHud(page, "Suivante");
+		clickHud(page, "Suiv.");
 		require(camera.step() == 1,
 				"the floating next control must select the next route step");
-		clickHud(page, "Précédente");
+		clickHud(page, "Préc.");
 		require(
 			camera.step() == 0,
 			"the floating previous control must select the prior route step");
@@ -427,6 +427,12 @@ int main(void)
 				"file exchange must remain blocked during camera guidance");
 		require(storage.getItem(key) == beforeTour,
 				"guided viewing must block plan edits and model changes");
+		clickHud(page, "Valider");
+		require(
+			app::building::parsePlan(*storage.getItem(key)).route[0].completed
+				&& camera.active(),
+			"validating the guided step must persist completion without ending "
+			"the visit");
 		clickHud(page, "Quitter");
 		require(
 			!camera.active() && camera.busy(),

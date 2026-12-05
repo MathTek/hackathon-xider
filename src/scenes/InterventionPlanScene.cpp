@@ -22,6 +22,7 @@
 
 #include "scenes/InterventionPlanScene.hpp"
 #include <iostream>
+#include <algorithm>
 #include <guillaume/entities/button.hpp>
 #include <guillaume/theme.hpp>
 #include "AppContext.hpp"
@@ -64,7 +65,7 @@ namespace app::scenes
 			.setBorderRadius(20);
 		entities::Text::Builder text(registry, *_page);
 		auto title = text.makeText(
-			_page, "Fichiers du plan d'intervention",
+			_page, "Plan d'intervention",
 			guillaume::theme::TypeRole::HeadlineSmall,
 			guillaume::getActiveColor(SchemeColorRole::OnSurface));
 		auto help = text.makeText(
@@ -117,9 +118,73 @@ namespace app::scenes
 										  importPlan();
 									  }),
 							   button("Retour au bâtiment", [this] {
-								   goToScene<gallery::HackathonPage>();
+								   returnToViewer();
 							   }) });
-		_page->setEntities({ title, help, _path, actions, _status });
+		_draft	 = {};
+		_step	 = 0;
+		_changed = false;
+		_hasPlan = false;
+		try {
+			if (!exchange.document.empty()) {
+				_draft = building::parsePlanArchive(
+					exchange.document, exchange.geometry, exchange.diagonal);
+				_hasPlan = true;
+			}
+		} catch (const std::exception &error) {
+			_status->setContent(error.what());
+		}
+		auto stepTitle = text.makeText(
+			_page, "Étapes du parcours",
+			guillaume::theme::TypeRole::TitleMedium,
+			guillaume::getActiveColor(SchemeColorRole::OnSurface));
+		_stepStatus = text.makeText(
+			_page, "Parcours vide", guillaume::theme::TypeRole::BodySmall,
+			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
+		auto stepRow =
+			rows.makeDefaultView(_page, utility::graphic::PoseF(), {});
+		stepRow->setPadding(0).setSpacing(8);
+		entities::Button::Builder stepButtons(registry, *stepRow);
+		auto stepButton = [&](const std::string &label,
+							  std::function<void()> action) {
+			return stepButtons.makeButton(stepRow, label, std::move(action),
+										  entities::Button::Color::Tonal,
+										  entities::Button::Shape::Round,
+										  entities::Button::Size::Small, false);
+		};
+		_complete = stepButton("Valider étape", [this] {
+			completeStep();
+		});
+		stepRow->setEntities({ stepButton("Étape précédente",
+										  [this] {
+											  moveStep(-1);
+										  }),
+							   stepButton("Étape suivante",
+										  [this] {
+											  moveStep(1);
+										  }),
+							   _complete });
+		_instruction =
+			fields.makeTextField(_page, entities::TextField::Variant::Outlined,
+								 "Consigne de l'étape", "", "", "", false, "");
+		_instruction->setOnFocus([] {
+			context().cameraInputEnabled = false;
+		});
+		_instruction->setOnBlur([] {
+			context().cameraInputEnabled = true;
+		});
+		entities::Button::Builder applyButtons(registry, *_page);
+		auto apply = applyButtons.makeButton(
+			_page, "Appliquer consigne",
+			[this] {
+				if (captureInstruction())
+					_status->setContent("Consigne appliquée ; elle sera "
+										"enregistrée au retour.");
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		_page->setEntities({ title, help, _path, actions, _status, stepTitle,
+							 _stepStatus, stepRow, _instruction, apply });
+		showStep();
 		entities::Dialog::Builder dialogs(registry, *_page);
 		dialogs.addAction("Annuler", [this] {
 			_candidate.clear();
@@ -137,8 +202,10 @@ namespace app::scenes
 	void InterventionPlanScene::exportPlan(bool replace)
 	{
 		try {
+			if (!captureInstruction())
+				return;
 			const auto &exchange = context().planExchange;
-			if (exchange.document.empty())
+			if (!_hasPlan)
 				throw std::runtime_error("Aucun plan valide à exporter");
 			if (!replace && std::filesystem::exists(_exportPath)) {
 				_confirmation->setTitle("Remplacer le fichier ?");
@@ -148,7 +215,9 @@ namespace app::scenes
 				_confirmation->show();
 				return;
 			}
-			building::writePlanArchive(_exportPath, exchange.document, replace);
+			building::writePlanArchive(
+				_exportPath,
+				building::makePlanArchive(exchange.geometry, _draft), replace);
 			_status->setContent("Plan exporté. Le fichier peut être partagé "
 								"avec le même bâtiment.");
 		} catch (const std::exception &error) {
@@ -175,6 +244,73 @@ namespace app::scenes
 			_status->setContent(error.what());
 		}
 	}
+	bool InterventionPlanScene::captureInstruction()
+	{
+		if (!_hasPlan || _draft.route.empty())
+			return true;
+		const auto value = _instruction->getText();
+		if (value == _draft.route[_step].instruction)
+			return true;
+		if (!building::setRouteInstruction(_draft, _step, value)) {
+			_status->setContent("Consigne trop longue ou texte invalide");
+			return false;
+		}
+		_changed = true;
+		return true;
+	}
+	void InterventionPlanScene::showStep()
+	{
+		const bool available = _hasPlan && !_draft.route.empty();
+		_instruction->setDisabled(!available);
+		if (!available) {
+			_stepStatus->setContent(
+				"Trace d'abord un parcours dans le visualiseur.");
+			_instruction->setText("");
+			return;
+		}
+		const auto &step = _draft.route[_step];
+		std::string name = "Point intermédiaire";
+		for (const auto &marker: _draft.annotations)
+			if (marker.id == step.annotationId) {
+				name = marker.name;
+				break;
+			}
+		_stepStatus->setContent("Étape " + std::to_string(_step + 1) + "/"
+								+ std::to_string(_draft.route.size()) + " · "
+								+ (step.completed ? "Terminée" : "À faire")
+								+ " · " + name);
+		_instruction->setText(step.instruction);
+		_complete->setLabelContent(step.completed ? "Réouvrir étape"
+												  : "Valider étape");
+	}
+	void InterventionPlanScene::moveStep(int delta)
+	{
+		if (!captureInstruction() || _draft.route.empty())
+			return;
+		_step = static_cast<std::size_t>(std::clamp<long long>(
+			static_cast<long long>(_step) + delta, 0,
+			static_cast<long long>(_draft.route.size() - 1)));
+		showStep();
+	}
+	void InterventionPlanScene::completeStep()
+	{
+		if (!captureInstruction() || _draft.route.empty())
+			return;
+		if (building::setRouteCompleted(_draft, _step,
+										!_draft.route[_step].completed)) {
+			_changed = true;
+			showStep();
+		}
+	}
+	void InterventionPlanScene::returnToViewer()
+	{
+		if (!captureInstruction())
+			return;
+		if (_changed)
+			context().planExchange.pendingImport = building::makePlanArchive(
+				context().planExchange.geometry, _draft);
+		goToScene<gallery::HackathonPage>();
+	}
 	void InterventionPlanScene::confirm()
 	{
 		if (!_candidate.empty()) {
@@ -191,6 +327,9 @@ namespace app::scenes
 		context().cameraInputEnabled = true;
 		context().pointer.releases.clear();
 		getEntityRegistry().clearEntities();
+		_instruction.reset();
+		_stepStatus.reset();
+		_complete.reset();
 		_confirmation.reset();
 		_status.reset();
 		_path.reset();

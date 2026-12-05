@@ -24,6 +24,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <guillaume/components/button.hpp>
+#include <guillaume/components/text_field.hpp>
 #include <guillaume/entities/text_field.hpp>
 #include <utility/system_io/default_system_io.hpp>
 #include "AppContext.hpp"
@@ -70,6 +71,8 @@ int main()
 		InterventionPlan plan;
 		addAnnotation(plan, AnnotationKind::Access,
 					  { { 0, 0, 0 }, { 0, 0, 1 }, 0 }, 0, "Entrée");
+		appendRouteAnnotation(plan, 1);
+		appendRouteSurface(plan, { { 1, 0, 0 }, { 0, 0, 1 }, 0 });
 		exchange.document = makePlanArchive(exchange.geometry, plan);
 		app::scenes::InterventionPlanScene page(resources, storage, session);
 		page.onEnter();
@@ -106,6 +109,40 @@ int main()
 		require(exchange.pendingImport.empty(),
 				"a different building must never be imported");
 		page.onExit();
+		app::scenes::InterventionPlanScene editor(resources, storage, session);
+		editor.onEnter();
+		auto instruction = [&](const std::string &value) {
+			for (const auto &entity: editor.getEntitiesBreadthFirst()) {
+				const auto field =
+					std::dynamic_pointer_cast<guillaume::entities::TextField>(
+						entity);
+				if (field
+					&& editor.getComponentRegistry()
+							.getComponent<guillaume::components::TextField>(
+								entity->getIdentifier())
+							.getPlaceholder()
+						== "Consigne de l'étape") {
+					field->setText(value);
+					return;
+				}
+			}
+			throw std::runtime_error("Step instruction field missing");
+		};
+		instruction("Vérifier la porte");
+		press(editor, "Appliquer consigne");
+		press(editor, "Valider étape");
+		press(editor, "Étape suivante");
+		instruction("Monter au palier");
+		press(editor, "Retour au bâtiment");
+		const auto edited = parsePlanArchive(
+			exchange.pendingImport, exchange.geometry, exchange.diagonal);
+		require(edited.route[0].instruction == "Vérifier la porte"
+					&& edited.route[0].completed
+					&& edited.route[1].instruction == "Monter au palier"
+					&& !edited.route[1].completed,
+				"the step editor must preserve independent instructions and "
+				"explicit completion on return");
+		editor.onExit();
 		require(app::context().cameraInputEnabled,
 				"exit must release field input capture");
 		std::filesystem::remove_all(root);

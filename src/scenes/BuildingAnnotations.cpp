@@ -122,6 +122,14 @@ namespace app::scenes
 			},
 			[this](std::uint64_t id) {
 				select(id);
+			},
+			[this](std::size_t index) {
+				if (index < _plan.route.size()
+					&& building::setRouteCompleted(
+						_plan, index, !_plan.route[index].completed)) {
+					_dirty = true;
+					save();
+				}
 			});
 		auto &registry = _scene.getComponentRegistry();
 		entities::View::Builder builder(registry, *parent);

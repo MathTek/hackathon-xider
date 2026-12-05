@@ -22,11 +22,11 @@ Each feature gets a separate English Conventional Commit and one shared MR.
 - [x] Add InterventionPlanScene: file path, export/import, confirmation, clear
   feedback; restore model/view and apply validated pending import on return.
   Test real scene callbacks and persistence failures, then commit file exchange.
-- [ ] Extend route steps with instructions/completion and backward-compatible
+- [x] Extend route steps with instructions/completion and backward-compatible
   serialization. Test migration and guided validation; commit the feature.
 - [ ] Prepare optional Quest AR through pinned APIs and document calibration and
   device test limits. Verify Android through CI when local tools are absent.
-- [ ] Fix formatter exclusions, cover traversal, verify strict desktop build,
+- [x] Fix formatter exclusions, cover traversal, verify strict desktop build,
   full tests, 120-frame runs, and the branch's CI; commit quality changes.
 - [ ] Independent review; fix findings; push branch and open MR against main.
 
@@ -43,3 +43,11 @@ suite passed. Integration coverage confirms restoring the displaced overview and
 persisting an imported plan; injected save failure retains the candidate and
 blocks navigation until a successful retry. Snapshot export from an unreadable
 local plan is disabled, but a validated replacement can repair it.
+
+Step evidence: instruction/completion APIs failed their new route tests before
+implementation; the editor and guided validation failed missing-field/control
+tests before their UI implementation. All 14 tests now pass. Plan schema 3 reads
+schemas 1 and 2, keeping the geometry-specific storage key unchanged.
+CI was disabled on the fork; it is now enabled. Formatting run 47525142136 passed;
+Build CI run 47525142140 started the three desktop jobs and Android packaging.
+The formatter traversal audit now includes src/building and excludes build/_deps.

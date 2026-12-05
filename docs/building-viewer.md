@@ -127,17 +127,34 @@ Créer ce dossier avec `adb shell mkdir -p` s'il n'existe pas encore. Le documen
 est versionné et lisible comme texte ; ne pas le modifier à la main. Le partage
 copie le fichier, sans synchronisation automatique entre les appareils.
 
+## Donner des consignes aux étapes
+
+Dans **Fichiers**, la section **Étapes du parcours** permet de parcourir les
+points, d'ajouter une courte consigne et de marquer une étape terminée.
+**Appliquer consigne** garde la saisie ; changer d'étape, exporter ou revenir au
+bâtiment applique aussi une consigne valide. Une saisie invalide bloque ce départ
+et reste modifiable. **Réouvrir étape** remet une étape à faire.
+
+Les modifications sont sauvegardées au retour au bâtiment et voyagent avec le
+fichier `.xiderplan`. Les anciens plans sont lus avec leurs étapes à faire et
+sans consigne ajoutée. Les consignes peuvent contenir jusqu'à 120 octets UTF-8,
+sur une ligne ; elles sont affichées entièrement sur plusieurs lignes dans la
+barre de guidage.
+
 ## Suivre le parcours avec la caméra
 
 Sur ordinateur, choisir **Terminer** après le tracé, puis **Suivre**. La caméra
 cadre le premier point depuis sa surface. La barre flottante affiche le numéro
 d’étape et le nom du repère, ou « Point intermédiaire ».
 
-- **Suivante** et **Précédente** cadrent les étapes une par une, avec une
+- **Suiv.** et **Préc.** cadrent les étapes une par une, avec une
   transition progressive. La visite attend une commande à chaque étape.
+- **Valider** marque explicitement l’étape terminée et l’enregistre sans avancer.
+  **Réouvrir** permet de la remettre à faire.
 - **Quitter** ou **Échap** ramène la caméra à sa position et orientation de départ.
 - Pendant la visite et le retour, le déplacement libre, les transformations du
-  modèle, le changement de bâtiment et l’édition du plan sont suspendus.
+  modèle, le changement de bâtiment et l’édition géométrique sont suspendus.
+  La validation de l’étape reste disponible.
 
 Le suivi conserve le parcours et ses données enregistrées. Il cadre les points
 de la maquette : les déplacements entre les cadrages ne calculent ni collisions

@@ -78,6 +78,9 @@ namespace app::building
 						  ///< waypoint.
 		Vec3 normal { 0, 0,
 					  1 };	  ///< Unit surface normal for a free waypoint.
+		std::string instruction {};	   ///< Optional short step instruction.
+		bool completed =
+			false;	  ///< Explicit user completion, per ordered step.
 	};
 
 	/** @brief A plan belonging to one geometry fingerprint. */
@@ -135,6 +138,13 @@ namespace app::building
 	 * anchor. */
 	std::optional<SurfaceHit> resolveRoutePoint(const InterventionPlan &plan,
 												std::size_t index);
+
+	/** @brief Change a step instruction, bounded to 120 valid UTF-8 bytes. */
+	bool setRouteInstruction(InterventionPlan &plan, std::size_t index,
+							 const std::string &instruction);
+	/** @brief Set completion without changing route order or geometry. */
+	bool setRouteCompleted(InterventionPlan &plan, std::size_t index,
+						   bool completed);
 
 	/** @brief Serialize a versioned plan with round-trip-safe coordinates and
 	 * labels. */

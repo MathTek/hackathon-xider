@@ -22,6 +22,8 @@
 
 #pragma once
 #include <filesystem>
+#include <guillaume/entities/button.hpp>
+#include "building/Annotations.hpp"
 #include <guillaume/scene.hpp>
 #include <guillaume/entities/view.hpp>
 #include <guillaume/entities/text.hpp>
@@ -47,6 +49,23 @@ namespace app::scenes
 		void exportPlan(bool replace);
 		void importPlan();
 		void confirm();
+		bool captureInstruction();
+		void showStep();
+		void moveStep(int delta);
+		void completeStep();
+		void returnToViewer();
+		building::InterventionPlan
+			_draft;				  ///< Editable copy before returning.
+		std::size_t _step = 0;	  ///< Bounded selected route step.
+		bool _changed = false;	  ///< Applied edits need persistence on return.
+		bool _hasPlan = false;	  ///< Snapshot was parsed successfully.
+		std::shared_ptr<guillaume::entities::TextField>
+			_instruction;	 ///< Step instruction.
+		std::shared_ptr<guillaume::entities::Text>
+			_stepStatus;	///< Step and completion.
+		std::shared_ptr<guillaume::entities::Button>
+			_complete;	  ///< Explicit step validation.
+
 		std::shared_ptr<guillaume::entities::View> _page;	 ///< Root column.
 		std::shared_ptr<guillaume::entities::TextField>
 			_path;	  ///< User-chosen file.

@@ -126,7 +126,7 @@ namespace app::building
 										  const CameraFrame &frame)
 	{
 		const auto z = unit(normal), upAxis = unit(up);
-		const auto hud = cameraHudDistance(frame, 300, 80);
+		const auto hud = cameraHudDistance(frame, 300, cameraTourHudHeight);
 		if (!finite(point) || !z || !upAxis || !hud
 			|| !std::isfinite(modelDiagonal) || modelDiagonal <= 0)
 			return {};
