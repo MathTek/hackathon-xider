@@ -96,6 +96,9 @@ namespace app::scenes::gallery
 		_readout = textBuilder.makeText(
 			_viewer, "Vue d'ensemble", theme::TypeRole::BodySmall,
 			color(SchemeColorRole::InverseOnSurface));
+		_positionReadout = textBuilder.makeText(
+			_viewer, "Position X 0 Y 0 Z 0", theme::TypeRole::BodySmall,
+			color(SchemeColorRole::InverseOnSurface));
 
 		entities::View::Builder viewportBuilder(registry, *_viewer);
 		_viewport = viewportBuilder.makeDefaultView(
@@ -189,6 +192,55 @@ namespace app::scenes::gallery
 			entities::Button::Size::Small, false);
 		rotationRow->setEntities({ left, right, up, down });
 
+		auto movementLabel = textBuilder.makeText(
+			_viewer, "Déplacer la pièce", theme::TypeRole::BodyMedium,
+			color(SchemeColorRole::InverseOnSurface));
+		auto positionRow = makeRow();
+		entities::Button::Builder positionButtons(registry, *positionRow);
+		auto makeMoveButton = [&](const std::string &label, float x, float y,
+								  float z) {
+			return positionButtons.makeButton(
+				positionRow, label,
+				[this, x, y, z]() {
+					if (_annotations->canChangeView())
+						_view.moveBy(x, y, z);
+				},
+				entities::Button::Color::Tonal, entities::Button::Shape::Round,
+				entities::Button::Size::Small, false);
+		};
+		auto xMinus = makeMoveButton("X -", -10.0f, 0.0f, 0.0f);
+		auto xPlus	= makeMoveButton("X +", 10.0f, 0.0f, 0.0f);
+		auto yMinus = makeMoveButton("Y -", 0.0f, -10.0f, 0.0f);
+		auto yPlus	= makeMoveButton("Y +", 0.0f, 10.0f, 0.0f);
+		positionRow->setEntities({ xMinus, xPlus, yMinus, yPlus });
+		auto depthRow = makeRow();
+		entities::Button::Builder depthButtons(registry, *depthRow);
+		auto nearer = depthButtons.makeButton(
+			depthRow, "Proche",
+			[this]() {
+				if (_annotations->canChangeView())
+					_view.moveBy(0.0f, 0.0f, 10.0f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto farther = depthButtons.makeButton(
+			depthRow, "Loin",
+			[this]() {
+				if (_annotations->canChangeView())
+					_view.moveBy(0.0f, 0.0f, -10.0f);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto recenter = depthButtons.makeButton(
+			depthRow, "Centrer",
+			[this]() {
+				if (_annotations->canChangeView())
+					_view.recenter();
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		depthRow->setEntities({ nearer, farther, recenter });
+
 		auto zoomRow = makeRow();
 		entities::Button::Builder zoomButtons(registry, *zoomRow);
 		auto smaller = zoomButtons.makeButton(
@@ -217,7 +269,8 @@ namespace app::scenes::gallery
 			entities::Button::Size::Small, false);
 		zoomRow->setEntities({ smaller, larger, reset });
 		_viewer->setEntities({ title, subtitle, sourceRow, _status, _viewport,
-							   _readout, rotationRow, zoomRow });
+							   _readout, _positionReadout, rotationRow,
+							   movementLabel, positionRow, depthRow, zoomRow });
 
 		_annotations =
 			std::make_unique<BuildingAnnotations>(*this, _storage, _viewport);
@@ -341,9 +394,15 @@ namespace app::scenes::gallery
 			 _width, _height, _depth, { forward[0], forward[1], forward[2] },
 			 { pageForward[0], pageForward[1], pageForward[2] });
 		const auto origin = viewportPose.getPosition();
+		const auto right  = pagePose.getOrientation().getRight();
+		const auto up	  = pagePose.getOrientation().getUp();
 		pose.setPosition(utility::graphic::PositionF(
-			origin[0] + 190.0f + offset[0], origin[1] - 110.0f + offset[1],
-			origin[2] + offset[2]));
+			origin[0] + 190.0f + offset[0] + right[0] * _view.offsetX
+				+ up[0] * _view.offsetY - pageForward[0] * _view.offsetZ,
+			origin[1] - 110.0f + offset[1] + right[1] * _view.offsetX
+				+ up[1] * _view.offsetY - pageForward[1] * _view.offsetZ,
+			origin[2] + offset[2] + right[2] * _view.offsetX
+				+ up[2] * _view.offsetY - pageForward[2] * _view.offsetZ));
 		transform.setPose(pose);
 		_model->setFitSize(_view.fitSize(_width, _height, _depth));
 		const float scale = registry
@@ -369,6 +428,10 @@ namespace app::scenes::gallery
 			+ " | Inclinaison "
 			+ std::to_string(static_cast<int>(_view.pitchDegrees)) + " | Zoom "
 			+ std::to_string(static_cast<int>(_view.zoom * 100.0f)) + "%");
+		_positionReadout->setContent(
+			"Position X " + std::to_string(static_cast<int>(_view.offsetX))
+			+ " Y " + std::to_string(static_cast<int>(_view.offsetY)) + " Z "
+			+ std::to_string(static_cast<int>(_view.offsetZ)));
 	}
 
 	void HackathonPage::onExit(void)
@@ -382,6 +445,7 @@ namespace app::scenes::gallery
 		_viewport.reset();
 		_status.reset();
 		_readout.reset();
+		_positionReadout.reset();
 		_viewer.reset();
 		_page.reset();
 	}

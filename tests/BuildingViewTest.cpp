@@ -64,10 +64,22 @@ int main(void)
 	}
 	expect(view.pitchDegrees == -60.0f, "negative tilt is bounded");
 	expect(view.zoom == 0.5f, "zoom cannot shrink the model to nothing");
+	for (int index = 0; index < 100; ++index)
+		view.moveBy(10.0f, -10.0f, 10.0f);
+	expect(view.offsetX == 1000.0f && view.offsetY == -1000.0f
+			   && view.offsetZ == 1000.0f,
+		   "moving repeatedly can pass the previous viewer limits");
+	view.recenter();
+	expect(view.offsetX == 0.0f && view.offsetY == 0.0f && view.offsetZ == 0.0f
+			   && view.zoom == 0.5f,
+		   "recentering preserves the chosen magnification");
+	view.moveBy(10.0f, 10.0f, -10.0f);
 	view.reset();
 	expect(std::abs(view.fitSize(4.0f, 2.0f, 1.0f) - initial) < 0.001f
-			   && view.yawDegrees == -30.0f && view.pitchDegrees == 20.0f,
-		   "reset restores the overview orientation and size");
+			   && view.yawDegrees == -30.0f && view.pitchDegrees == 20.0f
+			   && view.offsetX == 0.0f && view.offsetY == 0.0f
+			   && view.offsetZ == 0.0f,
+		   "reset restores the overview orientation, size and position");
 
 	// MeshRender adds a rotated depth offset. Keep the entire bounding sphere
 	// ahead of the page even when the building is turned to its back face.

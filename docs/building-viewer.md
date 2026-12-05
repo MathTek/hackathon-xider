@@ -19,6 +19,14 @@ vue. **Gauche / Droite** tournent le modèle ; **Haut / Bas** l'inclinent ;
 initiale. L'inclinaison et le zoom sont bornés. Le cadrage prend en compte les
 trois dimensions du modèle, y compris sa profondeur.
 
+**X - / X +** déplacent la maquette horizontalement et **Y - / Y +** la
+déplacent verticalement. **Proche / Loin** règlent sa profondeur ; **Centrer**
+annule seulement le déplacement, tandis que **Réinitialiser** rétablit aussi la
+rotation et le zoom. Le déplacement n'a pas de limite imposée ; ses valeurs sont
+affichées sous la maquette. Ces valeurs sont des unités du visualiseur, pas des
+mètres : la taille réelle et l'alignement dans la pièce physique demanderont un
+rendu spatial et le passthrough sur le casque.
+
 Le visualiseur charge d’abord le scan OBJ importé, puis la **Pièce scannée**
 fournie dans `assets/room/`, et enfin l’exemple fictif si ces modèles sont absents.
 La pièce utilise `room-display.obj`, dont l’orientation d’inspection est déjà

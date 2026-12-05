@@ -30,12 +30,29 @@
 namespace app::building
 {
 	/**
-	 * @brief Bounded overview controls, independent of the model's file units.
+	 * @brief Overview controls, independent of the model's file units.
 	 */
 	struct ViewState {
 		float yawDegrees = -30.0f; ///< Rotation around the building's up axis.
 		float pitchDegrees = 20.0f; ///< Tilt relative to the viewer.
 		float zoom = 1.0f; ///< Overview magnification, between 0.5 and 1.5.
+		float offsetX = 0.0f; ///< Horizontal offset in viewer units.
+		float offsetY = 0.0f; ///< Vertical offset in viewer units.
+		float offsetZ = 0.0f; ///< Depth offset in viewer units.
+
+		/** @brief Move the overview relative to the viewer without a range limit. */
+		void moveBy(float x, float y, float z)
+		{
+			offsetX += x;
+			offsetY += y;
+			offsetZ += z;
+		}
+
+		/** @brief Return the model to the centre without changing its size. */
+		void recenter(void)
+		{
+			offsetX = offsetY = offsetZ = 0.0f;
+		}
 
 		/** @brief Turn the model without accumulating unbounded angles. */
 		void turn(float degrees)
@@ -55,7 +72,7 @@ namespace app::building
 			zoom = std::clamp(zoom * factor, 0.5f, 1.5f);
 		}
 
-		/** @brief Restore the initial perspective and magnification. */
+		/** @brief Restore the initial perspective, magnification and position. */
 		void reset(void)
 		{
 			*this = ViewState {};

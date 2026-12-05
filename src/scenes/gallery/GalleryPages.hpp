@@ -303,6 +303,8 @@ namespace app::scenes::gallery
 		std::shared_ptr<guillaume::entities::Text> _status;	   ///< Load result.
 		std::shared_ptr<guillaume::entities::Text>
 			_readout;	 ///< View settings.
+		std::shared_ptr<guillaume::entities::Text>
+			_positionReadout;	 ///< Viewer-relative model displacement.
 		building::ViewState
 			_initialView;			  ///< Initial orientation for the model.
 		building::ViewState _view;	  ///< Bounded overview controls.
