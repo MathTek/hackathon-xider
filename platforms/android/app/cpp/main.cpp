@@ -130,6 +130,8 @@ namespace
 		{
 			const auto dispatch = getEventCallback();
 			setEventCallback([this, &context, dispatch](auto &event) {
+				if (app::ui::captureTextInput(context.textInput, event))
+					return;
 				app::building::capturePointer(context.pointer, event,
 											  getView());
 				if (dispatch)

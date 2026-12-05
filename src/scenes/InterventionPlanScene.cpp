@@ -52,77 +52,21 @@ namespace app::scenes
 	}
 	void InterventionPlanScene::onEnter()
 	{
-		auto &registry = getComponentRegistry();
-		auto &exchange = context().planExchange;
-		entities::View::Builder views(registry, getEntityRegistry());
-		_page = views.makeColorView(
-			nullptr, utility::graphic::PoseF(),
-			guillaume::getActiveColor(SchemeColorRole::Surface), {});
-		_page->setAxis(entities::View::Axis::Vertical)
-			.setPadding(20)
-			.setSpacing(12)
-			.setBorderRadius(20);
-		entities::Text::Builder text(registry, *_page);
-		auto title = text.makeText(
-			_page, "Plan d'intervention",
-			guillaume::theme::TypeRole::HeadlineSmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurface));
-		auto help = text.makeText(
-			_page,
-			"Exporter pour partager ; importer pour remplacer le plan de ce "
-			"bâtiment.",
-			guillaume::theme::TypeRole::BodySmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
-		entities::TextField::Builder fields(registry, *_page);
+		auto &registry		= getComponentRegistry();
+		auto &exchange		= context().planExchange;
+		context().textInput = {};
 		const auto path =
 			pathFromUtf8(exchange.directory.empty() ? "." : exchange.directory)
 			/ "intervention.xiderplan";
-		_path = fields.makeTextField(
-			_page, entities::TextField::Variant::Outlined,
-			"Fichier du plan (.xiderplan)", "", "", "", false, utf8Path(path));
-		_path->setOnFocus([] {
-			context().cameraInputEnabled = false;
-		});
-		_path->setOnBlur([] {
-			context().cameraInputEnabled = true;
-		});
-		_status = text.makeText(
-			_page,
-			exchange.document.empty()
-				? "Importe une copie valide du plan."
-				: "Le plan courant est conservé jusqu'à confirmation.",
-			guillaume::theme::TypeRole::BodySmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
-		entities::View::Builder rows(registry, *_page);
-		auto actions =
-			rows.makeDefaultView(_page, utility::graphic::PoseF(), {});
-		actions->setPadding(0).setSpacing(8);
-		entities::Button::Builder buttons(registry, *actions);
-		auto button = [&](const std::string &label,
-						  std::function<void()> action) {
-			return buttons.makeButton(actions, label, std::move(action),
-									  entities::Button::Color::Tonal,
-									  entities::Button::Shape::Round,
-									  entities::Button::Size::Small, false);
-		};
-		actions->setEntities({ button("Exporter",
-									  [this] {
-										  _candidate.clear();
-										  _exportPath =
-											  pathFromUtf8(_path->getText());
-										  exportPlan(false);
-									  }),
-							   button("Importer",
-									  [this] {
-										  importPlan();
-									  }),
-							   button("Retour au bâtiment", [this] {
-								   returnToViewer();
-							   }) });
+		context().textInput.path.set(utf8Path(path));
 		_draft	 = {};
 		_step	 = 0;
 		_changed = false;
 		_hasPlan = false;
+		_tab	 = Tab::Files;
+		_requestedTab.reset();
+		std::string status =
+			"Le plan courant est conservé jusqu'à confirmation.";
 		try {
 			if (!exchange.document.empty()) {
 				_draft = building::parsePlanArchive(
@@ -130,60 +74,63 @@ namespace app::scenes
 				_hasPlan = true;
 			}
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			status = error.what();
 		}
-		auto stepTitle = text.makeText(
-			_page, "Étapes du parcours",
-			guillaume::theme::TypeRole::TitleMedium,
+		if (!_draft.route.empty())
+			context().textInput.instruction.set(_draft.route[0].instruction);
+		entities::View::Builder views(registry, getEntityRegistry());
+		_page = views.makeColorView(
+			nullptr, {}, guillaume::getActiveColor(SchemeColorRole::Surface),
+			{});
+		_page->setAxis(entities::View::Axis::Vertical)
+			.setFixedWidth(600)
+			.setPadding(20)
+			.setSpacing(8)
+			.setBorderRadius(20);
+		entities::Text::Builder text(registry, *_page);
+		_title = text.makeText(
+			_page, "Plan d'intervention · Fichiers",
+			guillaume::theme::TypeRole::HeadlineSmall,
 			guillaume::getActiveColor(SchemeColorRole::OnSurface));
-		_stepStatus = text.makeText(
-			_page, "Parcours vide", guillaume::theme::TypeRole::BodySmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
-		auto stepRow =
-			rows.makeDefaultView(_page, utility::graphic::PoseF(), {});
-		stepRow->setPadding(0).setSpacing(8);
-		entities::Button::Builder stepButtons(registry, *stepRow);
-		auto stepButton = [&](const std::string &label,
-							  std::function<void()> action) {
-			return stepButtons.makeButton(stepRow, label, std::move(action),
-										  entities::Button::Color::Tonal,
-										  entities::Button::Shape::Round,
-										  entities::Button::Size::Small, false);
-		};
-		_complete = stepButton("Valider étape", [this] {
-			completeStep();
-		});
-		stepRow->setEntities({ stepButton("Étape précédente",
-										  [this] {
-											  moveStep(-1);
-										  }),
-							   stepButton("Étape suivante",
-										  [this] {
-											  moveStep(1);
-										  }),
-							   _complete });
-		_instruction =
-			fields.makeTextField(_page, entities::TextField::Variant::Outlined,
-								 "Consigne de l'étape", "", "", "", false, "");
-		_instruction->setOnFocus([] {
-			context().cameraInputEnabled = false;
-		});
-		_instruction->setOnBlur([] {
-			context().cameraInputEnabled = true;
-		});
-		entities::Button::Builder applyButtons(registry, *_page);
-		auto apply = applyButtons.makeButton(
-			_page, "Appliquer consigne",
+		entities::View::Builder rows(registry, *_page);
+		auto tabs = rows.makeDefaultView(_page, {}, {});
+		tabs->setPadding(0).setSpacing(8);
+		entities::Button::Builder buttons(registry, *tabs);
+		_fileTab = buttons.makeButton(
+			tabs, "Fichiers",
 			[this] {
-				if (captureInstruction())
-					_status->setContent("Consigne appliquée ; elle sera "
-										"enregistrée au retour.");
+				if (!_confirmation->isVisible())
+					_requestedTab = Tab::Files;
 			},
 			entities::Button::Color::Tonal, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
-		_page->setEntities({ title, help, _path, actions, _status, stepTitle,
-							 _stepStatus, stepRow, _instruction, apply });
-		showStep();
+		_instructionTab = buttons.makeButton(
+			tabs, "Consignes",
+			[this] {
+				if (!_confirmation->isVisible())
+					_requestedTab = Tab::Instructions;
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		tabs->setEntities({ _fileTab, _instructionTab });
+		_body = rows.makeDefaultView(_page, {}, {});
+		_body->setAxis(entities::View::Axis::Vertical)
+			.setFixedWidth(560)
+			.setFixedHeight(320)
+			.setPadding(0)
+			.setSpacing(8);
+		_status = std::make_unique<ui::WrappedText>(*this, _page, 560.0f, 2,
+													getRessourceProvider());
+		_status->set(status);
+		entities::Button::Builder footer(registry, *_page);
+		auto back = footer.makeButton(
+			_page, "Retour au bâtiment",
+			[this] {
+				returnToViewer();
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		_page->setEntities({ _title, tabs, _body, _status->view(), back });
 		entities::Dialog::Builder dialogs(registry, *_page);
 		dialogs.addAction("Annuler", [this] {
 			_candidate.clear();
@@ -195,8 +142,156 @@ namespace app::scenes
 		_confirmation = dialogs.makeDialog(
 			_page, entities::Dialog::Variant::Confirmation,
 			"Remplacer le plan ?", "Confirme le remplacement.");
-		context().pointer.enabled	 = false;
-		context().cameraInputEnabled = true;
+		buildBody();
+		context().pointer.enabled = true;
+		context().presentScene	  = [this] {
+			   present();
+		};
+		context().cameraInputEnabled = false;
+	}
+	void InterventionPlanScene::buildBody()
+	{
+		context().textInput.active = ui::TextTarget::None;
+		context().pointer.releases.clear();
+		_body->clearEntities();
+		_path.reset();
+		_instruction.reset();
+		_preview.reset();
+		_stepStatus.reset();
+		_complete.reset();
+		_fileTab->setDisabled(_tab == Tab::Files);
+		_instructionTab->setDisabled(_tab == Tab::Instructions);
+		_title->setContent(_tab == Tab::Files
+							   ? "Plan d'intervention · Fichiers"
+							   : "Plan d'intervention · Consignes");
+		if (_tab == Tab::Files)
+			buildFiles();
+		else
+			buildInstructions();
+	}
+	void InterventionPlanScene::buildFiles()
+	{
+		auto &registry = getComponentRegistry();
+		auto help = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 2,
+													  getRessourceProvider());
+		help->set("Exporter pour partager ; importer pour remplacer le plan de "
+				  "ce bâtiment.");
+		_path = std::make_unique<ui::BoundedTextField>(
+			*this, _body, context().textInput, ui::TextTarget::FilePath,
+			"Fichier du plan (.xiderplan)", getRessourceProvider());
+		entities::View::Builder rows(registry, *_body);
+		auto actions = rows.makeDefaultView(_body, {}, {});
+		actions->setPadding(0).setSpacing(8);
+		entities::Button::Builder buttons(registry, *actions);
+		auto exportAction = buttons.makeButton(
+			actions, "Exporter",
+			[this] {
+				_candidate.clear();
+				_exportPath = pathFromUtf8(context().textInput.path.text());
+				exportPlan(false);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto importAction = buttons.makeButton(
+			actions, "Importer",
+			[this] {
+				importPlan();
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		actions->setEntities({ exportAction, importAction });
+		_body->setEntities({ help->view(), _path->view(), actions });
+	}
+	void InterventionPlanScene::buildInstructions()
+	{
+		auto &registry = getComponentRegistry();
+		_stepStatus = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 2,
+														getRessourceProvider());
+		entities::View::Builder rows(registry, *_body);
+		auto actions = rows.makeDefaultView(_body, {}, {});
+		actions->setPadding(0).setSpacing(8);
+		entities::Button::Builder buttons(registry, *actions);
+		auto previous = buttons.makeButton(
+			actions, "Étape précédente",
+			[this] {
+				moveStep(-1);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		auto next = buttons.makeButton(
+			actions, "Étape suivante",
+			[this] {
+				moveStep(1);
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		_complete = buttons.makeButton(
+			actions, "Valider étape",
+			[this] {
+				completeStep();
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		actions->setEntities({ previous, next, _complete });
+		_instruction = std::make_unique<ui::BoundedTextField>(
+			*this, _body, context().textInput, ui::TextTarget::Instruction,
+			"Consigne de l'étape", getRessourceProvider());
+		_preview = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 6,
+													 getRessourceProvider());
+		entities::Button::Builder applyButtons(registry, *_body);
+		auto apply = applyButtons.makeButton(
+			_body, "Appliquer consigne",
+			[this] {
+				if (captureInstruction())
+					_status->set("Consigne appliquée ; elle sera enregistrée "
+								 "au retour.");
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		const bool available = _hasPlan && !_draft.route.empty();
+		apply->setDisabled(!available);
+		_complete->setDisabled(!available);
+		_body->setEntities({ _stepStatus->view(), actions, _instruction->view(),
+							 _preview->view(), apply });
+		showStep();
+	}
+	void InterventionPlanScene::present()
+	{
+		if (_requestedTab) {
+			const auto requested = *_requestedTab;
+			_requestedTab.reset();
+			if (requested != _tab && captureInstruction()) {
+				_tab = requested;
+				buildBody();
+				_status->set(
+					_tab == Tab::Files
+						? "Exporter ou importer le plan de ce bâtiment."
+						: "Les consignes seront enregistrées au retour au "
+						  "bâtiment.");
+			}
+		}
+		const bool editable = !_confirmation->isVisible();
+		if (_path)
+			_path->setEnabled(editable);
+		if (_instruction)
+			_instruction->setEnabled(editable && _hasPlan
+									 && !_draft.route.empty());
+		for (const auto &ray: context().pointer.releases) {
+			if (_path)
+				_path->pick(ray);
+			if (_instruction)
+				_instruction->pick(ray);
+		}
+		context().pointer.releases.clear();
+		if (_path)
+			_path->present();
+		if (_instruction)
+			_instruction->present();
+		if (_preview)
+			_preview->set(context().textInput.instruction.text().empty()
+							  ? "Aucune consigne"
+							  : context().textInput.instruction.text());
+		context().cameraInputEnabled = false;
 	}
 	void InterventionPlanScene::exportPlan(bool replace)
 	{
@@ -208,19 +303,17 @@ namespace app::scenes
 				throw std::runtime_error("Aucun plan valide à exporter");
 			if (!replace && std::filesystem::exists(_exportPath)) {
 				_confirmation->setTitle("Remplacer le fichier ?");
-				_confirmation->setMessage(
-					"Le fichier choisi existe déjà. Confirmer remplace sa "
-					"copie du plan.");
+				_confirmation->setMessage("Le fichier sera remplacé.");
 				_confirmation->show();
 				return;
 			}
 			building::writePlanArchive(
 				_exportPath,
 				building::makePlanArchive(exchange.geometry, _draft), replace);
-			_status->setContent("Plan exporté. Le fichier peut être partagé "
-								"avec le même bâtiment.");
+			_status->set("Plan exporté. Le fichier peut être partagé "
+						 "avec le même bâtiment.");
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 	void InterventionPlanScene::importPlan()
@@ -228,30 +321,30 @@ namespace app::scenes
 		_candidate.clear();
 		try {
 			const auto &exchange = context().planExchange;
-			auto document =
-				building::readPlanArchive(pathFromUtf8(_path->getText()));
+			auto document		 = building::readPlanArchive(
+				   pathFromUtf8(context().textInput.path.text()));
 			const auto plan = building::parsePlanArchive(
 				document, exchange.geometry, exchange.diagonal);
 			_candidate = std::move(document);
 			_confirmation->setTitle("Remplacer le plan courant ?");
-			_confirmation->setMessage(
-				std::to_string(plan.annotations.size()) + " repères, "
-				+ std::to_string(plan.route.size())
-				+ " étapes. Confirmer remplace le plan de ce bâtiment.");
+			_confirmation->setMessage(std::to_string(plan.annotations.size())
+									  + " repères, "
+									  + std::to_string(plan.route.size())
+									  + " étapes. Le plan sera remplacé.");
 			_confirmation->show();
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 	bool InterventionPlanScene::captureInstruction()
 	{
 		if (!_hasPlan || _draft.route.empty())
 			return true;
-		const auto value = _instruction->getText();
+		const auto &value = context().textInput.instruction.text();
 		if (value == _draft.route[_step].instruction)
 			return true;
 		if (!building::setRouteInstruction(_draft, _step, value)) {
-			_status->setContent("Consigne trop longue ou texte invalide");
+			_status->set("Consigne trop longue ou texte invalide");
 			return false;
 		}
 		_changed = true;
@@ -260,11 +353,13 @@ namespace app::scenes
 	void InterventionPlanScene::showStep()
 	{
 		const bool available = _hasPlan && !_draft.route.empty();
-		_instruction->setDisabled(!available);
+		if (_instruction)
+			_instruction->setEnabled(available);
 		if (!available) {
-			_stepStatus->setContent(
-				"Trace d'abord un parcours dans le visualiseur.");
-			_instruction->setText("");
+			if (_stepStatus)
+				_stepStatus->set(
+					"Trace d'abord un parcours dans le visualiseur.");
+			context().textInput.instruction.set("");
 			return;
 		}
 		const auto &step = _draft.route[_step];
@@ -274,13 +369,16 @@ namespace app::scenes
 				name = marker.name;
 				break;
 			}
-		_stepStatus->setContent("Étape " + std::to_string(_step + 1) + "/"
-								+ std::to_string(_draft.route.size()) + " · "
-								+ (step.completed ? "Terminée" : "À faire")
-								+ " · " + name);
-		_instruction->setText(step.instruction);
-		_complete->setLabelContent(step.completed ? "Réouvrir étape"
-												  : "Valider étape");
+		if (_stepStatus)
+			_stepStatus->set("Étape " + std::to_string(_step + 1) + "/"
+							 + std::to_string(_draft.route.size()) + " · "
+							 + (step.completed ? "Terminée" : "À faire") + " · "
+							 + name);
+		if (context().textInput.instruction.text() != step.instruction)
+			context().textInput.instruction.set(step.instruction);
+		if (_complete)
+			_complete->setLabelContent(step.completed ? "Réouvrir étape"
+													  : "Valider étape");
 	}
 	void InterventionPlanScene::moveStep(int delta)
 	{
@@ -312,7 +410,7 @@ namespace app::scenes
 											  _draft);
 			goToScene<gallery::HackathonPage>();
 		} catch (const std::exception &error) {
-			_status->setContent(error.what());
+			_status->set(error.what());
 		}
 	}
 
@@ -329,10 +427,19 @@ namespace app::scenes
 	}
 	void InterventionPlanScene::onExit()
 	{
+		context().presentScene		 = {};
+		context().textInput			 = {};
+		context().pointer.enabled	 = false;
 		context().cameraInputEnabled = true;
 		context().pointer.releases.clear();
 		getEntityRegistry().clearEntities();
 		_instruction.reset();
+		_preview.reset();
+		_body.reset();
+		_title.reset();
+		_fileTab.reset();
+		_instructionTab.reset();
+		_requestedTab.reset();
 		_stepStatus.reset();
 		_complete.reset();
 		_confirmation.reset();

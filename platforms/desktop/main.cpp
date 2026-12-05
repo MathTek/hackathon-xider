@@ -82,6 +82,7 @@
 #include "Application.hpp"
 #include "Frame.hpp"
 #include "ScriptingTour.hpp"
+#include "TextEditingPlatform.hpp"
 #include "scripting/Scripting.hpp"
 
 namespace
@@ -98,7 +99,35 @@ namespace
 		{
 			_context			= &context;
 			const auto dispatch = getEventCallback();
-			setEventCallback([this, &context, dispatch](auto &event) {
+			const app::ui::Clipboard clipboard {
+				[]() -> std::optional<std::string> {
+					const char *text = glfwGetClipboardString(nullptr);
+					return text ? std::optional<std::string>(text)
+								: std::nullopt;
+				},
+				[](const std::string &text) {
+					(void)glfwGetError(nullptr);
+					glfwSetClipboardString(nullptr, text.c_str());
+					return glfwGetError(nullptr) == GLFW_NO_ERROR;
+				}
+			};
+			setEventCallback([this, &context, dispatch,
+							  clipboard](auto &event) {
+				if (context.textInput.active != app::ui::TextTarget::None) {
+					if (const auto key = std::dynamic_pointer_cast<
+							utility::event::KeyboardEvent>(event)) {
+						const int code = static_cast<int>(key->getKeycode());
+						const char *name =
+							code >= GLFW_KEY_SPACE && code <= GLFW_KEY_LAST
+							? glfwGetKeyName(code, 0)
+							: nullptr;
+						if (name)
+							app::desktop::localizeEditingShortcut(*key, name);
+					}
+				}
+				if (app::ui::captureTextInput(context.textInput, event,
+											  clipboard))
+					return;
 				if (const auto key = std::dynamic_pointer_cast<
 						utility::event::KeyboardEvent>(event);
 					key && key->getIsDownEvent()
@@ -215,14 +244,17 @@ namespace
 		const auto height = static_cast<std::uint32_t>(settings.height);
 
 #if defined(__APPLE__)
-		return std::make_shared<evan::MacOsDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::MacOsDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #elif defined(__linux__)
-		return std::make_shared<evan::LinuxDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::LinuxDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #elif defined(_WIN32)
-		return std::make_shared<evan::WindowsDesktopPlatform>(
-			settings.windowTitle, width, height);
+		return std::make_shared<app::desktop::TextEditingPlatform<
+			evan::WindowsDesktopPlatform, evan::ADeviceBackend>>(
+			app::context().textInput, settings.windowTitle, width, height);
 #else
 	#error "Unsupported platform: evan's GLFW backend is desktop only"
 #endif
@@ -467,7 +499,9 @@ namespace
 			}
 			evanEngine->setShouldCaptureViewportInput(
 				services.settings.cameraControls
-				&& (context.cameraInputEnabled || context.cameraTour.busy()));
+				&& ((context.cameraInputEnabled
+					 && context.textInput.active == app::ui::TextTarget::None)
+					|| context.cameraTour.busy()));
 			evanEngine->advanceCamera(context, services.frame.deltaSeconds);
 			app::presentStatus(context);
 

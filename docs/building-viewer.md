@@ -127,13 +127,30 @@ Créer ce dossier avec `adb shell mkdir -p` s'il n'existe pas encore. Le documen
 est versionné et lisible comme texte ; ne pas le modifier à la main. Le partage
 copie le fichier, sans synchronisation automatique entre les appareils.
 
+Les chemins longs restent dans un champ de largeur fixe. Les flèches déplacent
+le curseur et font défiler le texte ; l’indication sous le champ signale les
+parties masquées. Début/Fin, Maj + flèches et les raccourcis de sélection,
+copie/coupe/collage (Cmd sur Mac, Ctrl ailleurs sur le bureau) agissent sur le
+chemin complet. Le curseur affiché ne fait pas partie du fichier enregistré.
+Le presse-papiers système est relié au bureau ; sans cette passerelle, les
+raccourcis utilisent seulement la copie locale à l’application.
+
+Le panneau utilise deux onglets : **Fichiers** pour les échanges et **Consignes**
+pour les étapes. Les commandes de retour et les messages restent dans la carte.
+Le déplacement artificiel de la caméra est suspendu dans ce panneau, puis rétabli
+au retour au bâtiment. Un changement d’onglet conserve les champs ; une consigne
+invalide bloque la sortie et reste modifiable.
+
 ## Donner des consignes aux étapes
 
-Dans **Fichiers**, la section **Étapes du parcours** permet de parcourir les
+Dans le panneau **Fichiers**, l’onglet **Consignes** permet de parcourir les
 points, d'ajouter une courte consigne et de marquer une étape terminée.
 **Appliquer consigne** garde la saisie ; changer d'étape, exporter ou revenir au
 bâtiment applique aussi une consigne valide. Une saisie invalide bloque ce départ
-et reste modifiable. **Réouvrir étape** remet une étape à faire.
+et reste modifiable. **Réouvrir étape** remet une étape à faire. L’aperçu sous le champ montre
+la consigne valide complète sur plusieurs lignes distinctes. Le champ conserve
+le même défilement et les mêmes raccourcis que celui du chemin. Une saisie
+refusée ne remplace jamais silencieusement le texte précédent.
 
 Les modifications sont sauvegardées au retour au bâtiment et voyagent avec le
 fichier `.xiderplan`. Les anciens plans sont lus avec leurs étapes à faire et

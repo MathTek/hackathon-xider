@@ -22,6 +22,7 @@
 
 #pragma once
 #include <filesystem>
+#include <optional>
 #include <guillaume/entities/button.hpp>
 #include "building/Annotations.hpp"
 #include <guillaume/scene.hpp>
@@ -29,6 +30,7 @@
 #include <guillaume/entities/text.hpp>
 #include <guillaume/entities/text_field.hpp>
 #include <guillaume/entities/dialog.hpp>
+#include "ui/BoundedTextField.hpp"
 namespace app::scenes
 {
 	/** @brief Export and validate a replacement plan before returning to its
@@ -54,23 +56,40 @@ namespace app::scenes
 		void moveStep(int delta);
 		void completeStep();
 		void returnToViewer();
+		void present();
+		void buildBody();
+		void buildFiles();
+		void buildInstructions();
+		enum class Tab { Files, Instructions };
+		Tab _tab = Tab::Files;	  ///< Visible panel.
+		std::optional<Tab>
+			_requestedTab;	  ///< Deferred until outside UI callbacks.
+		std::shared_ptr<guillaume::entities::Text>
+			_title;	   ///< Current panel title.
+		std::shared_ptr<guillaume::entities::View>
+			_body;	  ///< Fixed-height content.
+		std::shared_ptr<guillaume::entities::Button>
+			_fileTab;	 ///< File tab action.
+		std::shared_ptr<guillaume::entities::Button>
+			_instructionTab;	///< Note tab action.
+		std::unique_ptr<ui::WrappedText>
+			_preview;	 ///< Full bounded note preview.
+
 		building::InterventionPlan
 			_draft;				  ///< Editable copy before returning.
 		std::size_t _step = 0;	  ///< Bounded selected route step.
 		bool _changed = false;	  ///< Applied edits need persistence on return.
 		bool _hasPlan = false;	  ///< Snapshot was parsed successfully.
-		std::shared_ptr<guillaume::entities::TextField>
+		std::unique_ptr<ui::BoundedTextField>
 			_instruction;	 ///< Step instruction.
-		std::shared_ptr<guillaume::entities::Text>
+		std::unique_ptr<ui::WrappedText>
 			_stepStatus;	///< Step and completion.
 		std::shared_ptr<guillaume::entities::Button>
 			_complete;	  ///< Explicit step validation.
 
 		std::shared_ptr<guillaume::entities::View> _page;	 ///< Root column.
-		std::shared_ptr<guillaume::entities::TextField>
-			_path;	  ///< User-chosen file.
-		std::shared_ptr<guillaume::entities::Text>
-			_status;	///< Local result.
+		std::unique_ptr<ui::BoundedTextField> _path;	///< User-chosen file.
+		std::unique_ptr<ui::WrappedText> _status;		///< Local result.
 		std::shared_ptr<guillaume::entities::Dialog>
 			_confirmation;		   ///< Explicit replacement.
 		std::string _candidate;	   ///< Validated preview, no writes yet.
