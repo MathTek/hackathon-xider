@@ -68,10 +68,18 @@ namespace app::building
 		std::string name;
 	};
 
+	/** @brief A route step: a stable annotation reference, or a surface waypoint. */
+	struct RoutePoint {
+		std::uint64_t annotationId = 0; ///< Nonzero references an access or risk.
+		Vec3 point {}; ///< Original coordinates, used only for a free waypoint.
+		Vec3 normal { 0, 0, 1 }; ///< Unit surface normal for a free waypoint.
+	};
+
 	/** @brief A plan belonging to one geometry fingerprint. */
 	struct InterventionPlan {
 		std::uint64_t nextId = 1;
 		std::vector<Annotation> annotations;
+		std::vector<RoutePoint> route; ///< Ordered manual route, at most 128 steps.
 	};
 
 	/** @brief Pick the closest forward triangle; return no hit for a miss/invalid ray. */
@@ -95,6 +103,22 @@ namespace app::building
 
 	/** @brief Remove one annotation; stable IDs of other annotations are retained. */
 	bool eraseAnnotation(InterventionPlan &plan, std::uint64_t id);
+
+	/** @brief Append an existing marker; an empty route must start at an access. */
+	bool appendRouteAnnotation(InterventionPlan &plan, std::uint64_t id);
+
+	/** @brief Append a free surface waypoint after the starting access. */
+	bool appendRouteSurface(InterventionPlan &plan, const SurfaceHit &hit);
+
+	/** @brief Remove only the final route step; return false for an empty route. */
+	bool undoRoute(InterventionPlan &plan);
+
+	/** @brief Remove the route without changing any access or risk annotations. */
+	bool clearRoute(InterventionPlan &plan);
+
+	/** @brief Resolve a route step to its current original-model surface anchor. */
+	std::optional<SurfaceHit> resolveRoutePoint(const InterventionPlan &plan,
+		std::size_t index);
 
 	/** @brief Serialize a versioned plan with round-trip-safe coordinates and labels. */
 	std::string serializePlan(const InterventionPlan &plan);

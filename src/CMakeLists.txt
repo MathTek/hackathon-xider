@@ -17,6 +17,7 @@ add_library(${APP_NAME}_core STATIC
     building/Annotations.cpp
     building/PointerInput.cpp
     scenes/BuildingAnnotations.cpp
+    scenes/RouteVisuals.cpp
     scenes/HomeScene.cpp
     scenes/gallery/Page.cpp
     scenes/gallery/ButtonsPage.cpp

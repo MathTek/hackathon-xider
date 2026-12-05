@@ -42,6 +42,7 @@
 #include <utility/graphic/ray.hpp>
 
 #include "AppContext.hpp"
+#include "scenes/RouteVisuals.hpp"
 
 namespace app::scenes
 {
@@ -94,6 +95,7 @@ namespace app::scenes
 		_markerOwner =
 			builder.makeDefaultView(_viewport, utility::graphic::PoseF(), {});
 		_markerOwner->setPadding(0.0f);
+		_routeVisuals = std::make_unique<RouteVisuals>(_scene, _viewport);
 	}
 
 	BuildingAnnotations::~BuildingAnnotations() = default;
@@ -199,8 +201,35 @@ namespace app::scenes
 							   button(actions, "Enregistrer", [this] {
 								   save();
 							   }) });
+		_routeReadout = text.makeText(
+			panel, "Tracé manuel : 0 point",
+			guillaume::theme::TypeRole::BodySmall,
+			guillaume::getActiveColor(SchemeColorRole::OnSurfaceVariant));
+		auto tracing = row();
+		tracing->setEntities({ button(tracing, "Tracer",
+									  [this] {
+										  setMode(Mode::Route);
+									  }),
+							   button(tracing, "+ repère",
+									  [this] {
+										  addSelectedToRoute();
+									  }),
+							   button(tracing, "Terminer", [this] {
+								   setMode(Mode::Select);
+							   }) });
+		auto routeActions = row();
+		routeActions->setEntities(
+			{ button(routeActions, "Retirer point",
+					 [this] {
+						 undoRoute();
+					 }),
+			  button(routeActions, "Effacer tracé", [this] {
+				  clearRoute();
+			  }) });
+		panel->setSpacing(6.0f);
 		panel->setEntities({ title, tools, _hint, selectionRow, _name, naming,
-							 sizing, actions, _saveStatus });
+							 sizing, actions, _saveStatus, _routeReadout,
+							 tracing, routeActions });
 		return panel;
 	}
 
@@ -291,7 +320,7 @@ namespace app::scenes
 			_plan.annotations.empty() ? 0 : _plan.annotations.front().id;
 		_name->setText(selected() ? selected()->name : "");
 		rebuildMarkers();
-
+		_routeVisuals->rebuild(_plan);
 		refresh();
 		return true;
 	}
@@ -369,14 +398,56 @@ namespace app::scenes
 
 	void BuildingAnnotations::erase(void)
 	{
+		const auto routeSize = _plan.route.size();
 		if (_readOnly || !building::eraseAnnotation(_plan, _selected))
 			return;
 		_selected =
 			_plan.annotations.empty() ? 0 : _plan.annotations.front().id;
 		_name->setText(selected() ? selected()->name : "");
 		rebuildMarkers();
+		_routeVisuals->rebuild(_plan);
 		_dirty = true;
 		save();
+		if (!_dirty && routeSize && _plan.route.empty()) {
+			_message = "Repère supprimé : parcours effacé";
+			refresh();
+		}
+	}
+
+	void BuildingAnnotations::routeChanged(void)
+	{
+		_routeVisuals->rebuild(_plan);
+		_dirty = true;
+		save();
+	}
+
+	void BuildingAnnotations::addSelectedToRoute(void)
+	{
+		if (_readOnly)
+			return;
+		if (!building::appendRouteAnnotation(_plan, _selected)) {
+			_message = _plan.route.empty()
+				? "Sélectionne un accès de départ"
+				: "Repère déjà ajouté ou limite atteinte";
+			refresh();
+			return;
+		}
+		_mode = Mode::Route;
+		routeChanged();
+	}
+
+	void BuildingAnnotations::undoRoute(void)
+	{
+		if (!_readOnly && building::undoRoute(_plan))
+			routeChanged();
+	}
+
+	void BuildingAnnotations::clearRoute(void)
+	{
+		if (_readOnly || !building::clearRoute(_plan))
+			return;
+		_mode = Mode::Select;
+		routeChanged();
 	}
 
 	void BuildingAnnotations::save(void)
@@ -408,7 +479,14 @@ namespace app::scenes
 			!_message.empty()			? _message
 				: _mode == Mode::Access ? "Clique pour placer un accès"
 				: _mode == Mode::Risk	? "Clique pour placer une zone"
-										: "Clique un repère pour le choisir");
+				: _mode == Mode::Route
+				? (_plan.route.empty() ? "Clique un accès pour démarrer"
+									   : "Clique un repère ou une surface")
+				: "Clique un repère pour le choisir");
+		_routeReadout->setContent(
+			"Tracé manuel : " + std::to_string(_plan.route.size())
+			+ (_plan.route.size() > 1 ? " points" : " point")
+			+ (_mode == Mode::Route ? " · en cours" : ""));
 		std::size_t index = 0;
 		for (; index < _plan.annotations.size(); ++index)
 			if (_plan.annotations[index].id == _selected)
@@ -530,7 +608,22 @@ namespace app::scenes
 				best   = distance / radius;
 			}
 		}
-		select(choice);
+		if (_mode == Mode::Route && !_readOnly) {
+			const bool added = choice
+				? building::appendRouteAnnotation(_plan, choice)
+				: building::appendRouteSurface(_plan, *hit);
+			if (added) {
+				if (choice)
+					select(choice);
+				routeChanged();
+			} else {
+				_message = _plan.route.empty()
+					? "Clique un accès pour démarrer"
+					: "Point déjà ajouté ou limite atteinte";
+				refresh();
+			}
+		} else
+			select(choice);
 	}
 
 	void BuildingAnnotations::present(
@@ -600,5 +693,7 @@ namespace app::scenes
 					utility::graphic::PositionF(labelPosition),
 					pageOrientation));
 		}
+		_routeVisuals->present(_plan, worldModel, _localCenter, scale,
+							   pageOrientation);
 	}
 }	 // namespace app::scenes

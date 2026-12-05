@@ -231,6 +231,65 @@ int main(void)
 		require(plan.annotations[1].name == "Zone électrique"
 					&& plan.annotations[1].radius > oldRadius,
 				"risk editing must persist name and radius");
+		press(page, "Tracer");
+		press(page, "+ repère");
+		require(app::building::parsePlan(*storage.getItem(key)).route.empty(),
+				"the route tool must require an access as its first step");
+		const auto beforeMiss = *storage.getItem(key);
+		app::context().pointer.releases.push_back(
+			{ { 0, 0, 0 }, { 10000, 10000, -1 } });
+		app::presentStatus(app::context());
+		require(storage.getItem(key) == beforeMiss,
+				"a click outside the model viewport must not add a route step");
+		clickBuilding(page, view, resources);
+		clickBuilding(page, view, resources, { -0.5f, 2.7f, 2.0f });
+		press(page, "Suiv.");
+		press(page, "+ repère");
+		press(page, "Terminer");
+		plan = app::building::parsePlan(*storage.getItem(key));
+		require(plan.route.size() == 3 && plan.route.front().annotationId == 1
+					&& !plan.route[1].annotationId
+					&& plan.route.back().annotationId == 2,
+				"tracing must save access, surface waypoint and risk in the "
+				"chosen order");
+		press(page, "Retirer point");
+		require(app::building::parsePlan(*storage.getItem(key)).route.size()
+					== 2,
+				"undo must remove only the last route step");
+		press(page, "+ repère");
+		press(page, "Terminer");
+		page.onExit();
+		enter(page, view);
+		bool lastRouteLabel = false;
+		for (const auto &entity: page.getEntitiesBreadthFirst()) {
+			auto &registry = page.getComponentRegistry();
+			if (registry.hasComponent<guillaume::components::Text>(
+					entity->getIdentifier())
+				&& registry
+						.getComponent<guillaume::components::Text>(
+							entity->getIdentifier())
+						.getContent()
+					== "P3")
+				lastRouteLabel = true;
+		}
+		require(lastRouteLabel,
+				"reentering must restore the route's visible ordered labels");
+		press(page, "Effacer tracé");
+		plan = app::building::parsePlan(*storage.getItem(key));
+		require(plan.route.empty() && plan.annotations.size() == 2,
+				"clearing a visible route must preserve its access and risk "
+				"annotations");
+		press(page, "Tracer");
+		clickBuilding(page, view, resources);
+		clickBuilding(page, view, resources, { -0.5f, 2.7f, 2.0f });
+		clickBuilding(page, view, resources, { 1.0f, 1.5f, 2.0f });
+		press(page, "Terminer");
+		require(
+			app::building::parsePlan(*storage.getItem(key))
+					.route.back()
+					.annotationId
+				== 2,
+			"a surface click inside a risk must snap the route to that marker");
 		const auto saved = *storage.getItem(key);
 		press(page, "Droite");
 		press(page, "Zoom +");
@@ -240,6 +299,8 @@ int main(void)
 		plan = app::building::parsePlan(*storage.getItem(key));
 		require(plan.annotations.size() == 1 && plan.annotations[0].id == 1,
 				"deleting the selected risk must retain the access");
+		require(plan.route.empty(),
+				"deleting a referenced risk must invalidate its route");
 		page.onExit();
 		require(!app::context().pointer.enabled && !app::context().presentScene
 					&& app::context().cameraInputEnabled,
@@ -263,6 +324,8 @@ int main(void)
 		enter(unreadable, view);
 		press(unreadable, "Accès");
 		clickBuilding(unreadable, view, resources);
+		press(unreadable, "Tracer");
+		press(unreadable, "+ repère");
 		press(unreadable, "Enregistrer");
 		require(storage.getItem(key) == corrupt,
 				"an unreadable plan must never be replaced with an empty plan");
@@ -289,6 +352,24 @@ int main(void)
 				== 1,
 			"retrying a save after a blocked model switch must preserve the "
 			"pending risk");
+		press(unsaved, "Accès");
+		clickBuilding(unsaved, view, resources);
+		failing.failWrites = true;
+		press(unsaved, "Tracer");
+		press(unsaved, "+ repère");
+		require(app::building::parsePlan(*failing.getItem(key)).route.empty(),
+				"the injected route save failure must leave the previous "
+				"stored plan intact");
+		press(unsaved, "Accueil");
+		press(unsaved, "Exemple");
+		require(!unsaved.wantsToSwitch(),
+				"unsaved route edits must block navigation");
+		failing.failWrites = false;
+		press(unsaved, "Enregistrer");
+		require(app::building::parsePlan(*failing.getItem(key)).route.size()
+					== 1,
+				"retrying the route save must preserve the pending starting "
+				"access");
 		for (const auto &entity: unsaved.getEntitiesBreadthFirst()) {
 			if (const auto field =
 					std::dynamic_pointer_cast<guillaume::entities::TextField>(

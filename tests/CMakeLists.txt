@@ -44,6 +44,17 @@ add_executable(${APP_NAME}_annotations_test AnnotationsTest.cpp
     ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
 target_include_directories(${APP_NAME}_annotations_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME building.annotations COMMAND ${APP_NAME}_annotations_test)
+add_executable(${APP_NAME}_route_test RouteTest.cpp
+    ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
+target_include_directories(${APP_NAME}_route_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME building.route COMMAND ${APP_NAME}_route_test)
+# Exercise actual stroke mesh output with guillaume's pinned recording engine.
+get_target_property(APP_GUILLAUME_SOURCE_DIRECTORY guillaume SOURCE_DIR)
+add_executable(${APP_NAME}_route_visuals_test RouteVisualsTest.cpp)
+target_include_directories(${APP_NAME}_route_visuals_test PRIVATE
+    ${APP_GUILLAUME_SOURCE_DIRECTORY}/tests/headers)
+target_link_libraries(${APP_NAME}_route_visuals_test PRIVATE ${APP_NAME}_core)
+add_test(NAME building.route_visuals COMMAND ${APP_NAME}_route_visuals_test)
 add_executable(${APP_NAME}_pointer_input_test PointerInputTest.cpp)
 target_link_libraries(${APP_NAME}_pointer_input_test PRIVATE ${APP_NAME}_core)
 add_test(NAME building.pointer COMMAND ${APP_NAME}_pointer_input_test)

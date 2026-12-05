@@ -37,6 +37,7 @@
 
 namespace app::scenes
 {
+	class RouteVisuals;
 	/** @brief Surface annotation tools and saved plan for the building viewer.
 	 */
 	class BuildingAnnotations
@@ -47,7 +48,7 @@ namespace app::scenes
 		BuildingAnnotations(
 			guillaume::Scene &scene, guillaume::LocalStorage &storage,
 			std::shared_ptr<guillaume::entities::View> viewport);
-		/** @brief Release the shared annotation controller. */
+		/** @brief Release the registered route visuals with this controller. */
 		~BuildingAnnotations();
 		/** @brief Build the toolbox; the caller includes it in the root layout.
 		 */
@@ -64,7 +65,7 @@ namespace app::scenes
 					 const utility::graphic::OrientationF &pageOrientation);
 
 		private:
-		enum class Mode { Select, Access, Risk };
+		enum class Mode { Select, Access, Risk, Route };
 		struct Visual {
 			std::uint64_t id;
 			std::shared_ptr<guillaume::ecs::Entity> ring;
@@ -81,6 +82,10 @@ namespace app::scenes
 		void save(void);
 		void refresh(void);
 		void rebuildMarkers(void);
+		void addSelectedToRoute(void);
+		void undoRoute(void);
+		void clearRoute(void);
+		void routeChanged(void);
 		void pick(const building::Ray &worldRay,
 				  const utility::graphic::PoseF &worldModel, float scale);
 		building::Annotation *selected(void);
@@ -102,6 +107,10 @@ namespace app::scenes
 			_saveStatus;	///< Persistence result.
 		std::shared_ptr<guillaume::entities::TextField>
 			_name;	  ///< Name applied explicitly by the user.
+		std::unique_ptr<RouteVisuals>
+			_routeVisuals;	  ///< Ordered path geometry.
+		std::shared_ptr<guillaume::entities::Text>
+			_routeReadout;	  ///< Route length in steps.
 		std::vector<building::Triangle>
 			_triangles;	   ///< Cached original surfaces.
 		std::vector<Visual>

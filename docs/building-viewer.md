@@ -62,6 +62,32 @@ illisible reste intact et désactive l’édition de ce modèle. Jusqu’à 128 
 peuvent être ajoutés par plan. Un clic hors du modèle ne place rien ; la surface
 la plus proche est choisie, même si d’autres faces sont derrière.
 
+## Tracer un parcours d’intervention
+
+1. Placer les accès et les zones à risque nécessaires, puis choisir **Tracer**.
+2. Cliquer l’accès de départ : **P1** apparaît sur la maquette. Un parcours
+   commence toujours par un accès existant.
+3. Cliquer les repères à rejoindre dans l’ordre souhaité. Un clic sur une surface
+   entre les repères ajoute un point intermédiaire pour dessiner un détour.
+   Le bouton **+ repère** ajoute aussi le repère actuellement sélectionné avec
+   **Préc. / Suiv.**, ce qui facilite le choix de repères superposés.
+4. Choisir **Terminer** pour quitter le tracé. **Tracer** permet de le poursuivre.
+   **Retirer point** annule la dernière étape ; **Effacer tracé** retire uniquement
+   le parcours et conserve les accès et risques.
+
+Les points **P1, P2, …** et les flèches bleues indiquent l’ordre et le sens du
+parcours. Les segments sont droits : ajouter des points aux angles et aux détours.
+Un trajet peut revenir à un accès déjà visité. Le panneau affiche le nombre de
+points ; une première étape seule peut être sauvegardée pour reprendre plus tard.
+La limite est de 128 points par parcours, avec un parcours par bâtiment.
+
+Le tracé est enregistré automatiquement dans le même plan local que les repères
+et reste attaché à la maquette pendant la rotation et le zoom. Les plans créés
+avant l’ajout de cette fonction conservent leurs repères et démarrent avec un
+parcours vide. Si un repère utilisé dans le tracé est supprimé, le parcours est
+également effacé et le panneau le signale, pour éviter de relier deux étapes à
+travers une étape supprimée. Les mêmes protections de sauvegarde s’appliquent.
+
 ## Préparer le scan du collègue
 
 Demander un export **OBJ avec faces triangulées**, orienté avec **Y vers le haut**.
@@ -140,6 +166,9 @@ l'importeur (géométrie invalide, indices, atlas et remplacement protégé), ai
 que la suppression des anciennes ressources lors de la reconstruction. Les tests
 couvrent aussi les intersections 3D, les plans invalides, les conversions de clics,
 les commandes d’édition et la conservation des données après un échec de sauvegarde.
+Ils vérifient aussi l’ordre des parcours, leurs références aux repères, la lecture
+des anciens plans et les extrémités des segments réellement produits par le moteur
+de rendu, y compris après rotation et changement d’échelle.
 Le test graphique manuel reste distinct :
 
 ```sh

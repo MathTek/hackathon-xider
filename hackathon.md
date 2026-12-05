@@ -39,7 +39,9 @@ Les boutons « Exemple », « Pièce scannée » et « Scan OBJ » changent le m
 Rotation, inclinaison, zoom et réinitialisation permettent d’examiner la maquette.
 
 Le panneau place des accès et des zones à risque circulaires sur les surfaces,
-avec un nom et un rayon réglable. Les modifications sont sauvegardées localement par géométrie.
+avec un nom et un rayon réglable. Un parcours manuel relie les repères dans l’ordre
+choisi et accepte des points intermédiaires. Le tracé affiche des flèches et des
+étapes numérotées. Les modifications sont sauvegardées localement par géométrie.
 
 Les deux hôtes utilisent la même scène dans `src/Application.hpp`. Les ressources
 sont copiées à côté de l’exécutable pendant la compilation. Le guide
