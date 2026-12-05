@@ -119,7 +119,7 @@ namespace app::scenes
 			.setFixedHeight(320)
 			.setPadding(0)
 			.setSpacing(8);
-		_status = std::make_unique<ui::WrappedText>(*this, _page, 560, 2,
+		_status = std::make_unique<ui::WrappedText>(*this, _page, 560.0f, 2,
 													getRessourceProvider());
 		_status->set(status);
 		entities::Button::Builder footer(registry, *_page);
@@ -172,8 +172,8 @@ namespace app::scenes
 	void InterventionPlanScene::buildFiles()
 	{
 		auto &registry = getComponentRegistry();
-		auto help	   = std::make_unique<ui::WrappedText>(*this, _body, 560, 2,
-														   getRessourceProvider());
+		auto help = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 2,
+													  getRessourceProvider());
 		help->set("Exporter pour partager ; importer pour remplacer le plan de "
 				  "ce bâtiment.");
 		_path = std::make_unique<ui::BoundedTextField>(
@@ -205,8 +205,8 @@ namespace app::scenes
 	void InterventionPlanScene::buildInstructions()
 	{
 		auto &registry = getComponentRegistry();
-		_stepStatus	   = std::make_unique<ui::WrappedText>(*this, _body, 560, 2,
-														   getRessourceProvider());
+		_stepStatus = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 2,
+														getRessourceProvider());
 		entities::View::Builder rows(registry, *_body);
 		auto actions = rows.makeDefaultView(_body, {}, {});
 		actions->setPadding(0).setSpacing(8);
@@ -236,7 +236,7 @@ namespace app::scenes
 		_instruction = std::make_unique<ui::BoundedTextField>(
 			*this, _body, context().textInput, ui::TextTarget::Instruction,
 			"Consigne de l'étape", getRessourceProvider());
-		_preview = std::make_unique<ui::WrappedText>(*this, _body, 560, 6,
+		_preview = std::make_unique<ui::WrappedText>(*this, _body, 560.0f, 6,
 													 getRessourceProvider());
 		entities::Button::Builder applyButtons(registry, *_body);
 		auto apply = applyButtons.makeButton(

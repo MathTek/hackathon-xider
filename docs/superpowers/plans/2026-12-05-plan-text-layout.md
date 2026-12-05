@@ -58,3 +58,7 @@ Linux GCC CI exposed unqualified `advance` calls with string literals selecting
 `std::advance` through the std::function argument's associated namespace. The
 private glyph-width helper is now named `measuredAdvance`, removing that overload
 collision. Existing cursor-window and wrapped-preview tests exercise both calls.
+
+Windows MSVC /WX identified the forwarded integer width in make_unique<WrappedText>
+as C4244 inside the standard library. All four call sites now pass 560.0f,
+matching the constructor type explicitly. No layout dimension changed.
