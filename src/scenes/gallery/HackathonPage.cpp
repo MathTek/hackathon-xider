@@ -41,6 +41,7 @@
 
 #include "AppContext.hpp"
 #include "scenes/BuildingAnnotations.hpp"
+#include "scenes/InterventionPlanScene.hpp"
 
 namespace app::scenes::gallery
 {
@@ -83,10 +84,28 @@ namespace app::scenes::gallery
 			.setPadding(0.0f)
 			.setSpacing(6.0f);
 
+		entities::View::Builder headerBuilder(registry, *_viewer);
+		auto header = headerBuilder.makeDefaultView(
+			_viewer, utility::graphic::PoseF(), {});
+		header->setPadding(0).setSpacing(8);
 		entities::Text::Builder textBuilder(registry, *_viewer);
 		auto title = textBuilder.makeText(
-			_viewer, "Plan d'intervention", theme::TypeRole::HeadlineSmall,
+			header, "Plan d'intervention", theme::TypeRole::HeadlineSmall,
 			color(SchemeColorRole::InverseOnSurface));
+		entities::Button::Builder arButtons(registry, *header);
+		_arButton = arButtons.makeButton(
+			header, "AR indisponible",
+			[this] {
+				if (_annotations->canChangeView())
+					context().headsetMode.toggle();
+			},
+			entities::Button::Color::Tonal, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+		header->setEntities({ title, _arButton });
+		_arStatus = textBuilder.makeText(
+			_viewer, context().headsetMode.status, theme::TypeRole::BodySmall,
+			color(SchemeColorRole::InverseOnSurface));
+
 		auto subtitle = textBuilder.makeText(
 			_viewer, "Explorer le bâtiment en 3D", theme::TypeRole::BodyLarge,
 			color(SchemeColorRole::InverseOnSurface));
@@ -268,13 +287,20 @@ namespace app::scenes::gallery
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 		zoomRow->setEntities({ smaller, larger, reset });
-		_viewer->setEntities({ title, subtitle, sourceRow, _status, _viewport,
-							   _readout, _positionReadout, rotationRow,
-							   movementLabel, positionRow, depthRow, zoomRow });
+		_viewer->setEntities({ header, subtitle, _arStatus, sourceRow, _status,
+							   _viewport, _readout, _positionReadout,
+							   rotationRow, movementLabel, positionRow,
+							   depthRow, zoomRow });
 
 		_annotations =
 			std::make_unique<BuildingAnnotations>(*this, _storage, _viewport);
-		auto tools = _annotations->buildPanel(_page);
+		auto tools = _annotations->buildPanel(_page, [this] {
+			if (!_annotations->prepareFileExchange())
+				return;
+			context().planExchange.source = static_cast<int>(_source);
+			context().planExchange.view	  = _view;
+			goToScene<app::scenes::InterventionPlanScene>();
+		});
 		_page->setEntities({ _viewer, tools });
 		context().pointer			 = {};
 		context().pointer.enabled	 = true;
@@ -282,7 +308,15 @@ namespace app::scenes::gallery
 
 		// The scan is optional. A missing/broken scan must never leave a blank
 		// view.
-		if (!loadBuilding(BuildingSource::Scan)
+		auto &exchange		= context().planExchange;
+		const bool restored = exchange.source && *exchange.source >= 0
+			&& *exchange.source <= 2
+			&& loadBuilding(static_cast<BuildingSource>(*exchange.source));
+		if (restored && exchange.view)
+			_view = *exchange.view;
+		exchange.source.reset();
+		exchange.view.reset();
+		if (!restored && !loadBuilding(BuildingSource::Scan)
 			&& !loadBuilding(BuildingSource::Room)) {
 			if (loadBuilding(BuildingSource::Example)) {
 				_status->setContent(
@@ -335,6 +369,7 @@ namespace app::scenes::gallery
 			_depth		 = size.getDepth();
 			_view		 = overview;
 			_initialView = overview;
+			_source		 = source;
 			_model->setMeshPath(meshPath).setTexturePath(texturePath);
 			_status->setContent(
 				scan	   ? (texturePath.empty() ? "Scan chargé - sans texture"
@@ -428,6 +463,12 @@ namespace app::scenes::gallery
 			+ " | Inclinaison "
 			+ std::to_string(static_cast<int>(_view.pitchDegrees)) + " | Zoom "
 			+ std::to_string(static_cast<int>(_view.zoom * 100.0f)) + "%");
+		const auto &headset = context().headsetMode;
+		_arButton->setLabelContent(!headset.available	   ? "AR indisponible"
+									   : headset.requested ? "Annuler AR"
+									   : headset.active	   ? "Désactiver AR"
+														   : "Activer AR");
+		_arStatus->setContent(headset.status);
 		_positionReadout->setContent(
 			"Position X " + std::to_string(static_cast<int>(_view.offsetX))
 			+ " Y " + std::to_string(static_cast<int>(_view.offsetY)) + " Z "
@@ -443,6 +484,8 @@ namespace app::scenes::gallery
 		_annotations.reset();
 		_model.reset();
 		_viewport.reset();
+		_arButton.reset();
+		_arStatus.reset();
 		_status.reset();
 		_readout.reset();
 		_positionReadout.reset();

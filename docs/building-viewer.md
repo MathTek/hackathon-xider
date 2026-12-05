@@ -54,7 +54,9 @@ Le panneau **Repères d’intervention** permet de préparer le bâtiment affich
 Le clic droit maintenu tourne la caméra ; ZQSD permet de se déplacer. Sur Mac,
 un clic à deux doigts maintenu sur le trackpad sert de clic droit. Les commandes
 caméra sont suspendues pendant la saisie du nom et rétablies en quittant le champ.
-Les boutons de rotation et de zoom conservent les repères sur le bâtiment.
+Les boutons de rotation, de zoom et de déplacement conservent les repères sur le
+bâtiment. Le placement et le tracé suivent la géométrie déplacée, même hors du
+cadre initial. Un clic sur un bouton ou un champ reste réservé à cette commande.
 
 Chaque modification appliquée est enregistrée automatiquement dans le stockage
 local de l’application. **Enregistrer** permet de réessayer après une erreur.
@@ -96,22 +98,69 @@ parcours vide. Si un repère utilisé dans le tracé est supprimé, le parcours 
 également effacé et le panneau le signale, pour éviter de relier deux étapes à
 travers une étape supprimée. Les mêmes protections de sauvegarde s’appliquent.
 
+## Exporter et importer un plan
+
+**Fichiers** ouvre l'écran d'échange pour le bâtiment courant. Le champ indique
+le chemin du fichier `.xiderplan` ; il peut être remplacé par le chemin souhaité.
+Sur ordinateur, le dossier proposé est `Documents/XIDER/plans/`.
+
+- **Exporter** écrit les repères et le parcours, avec l'identité de la géométrie.
+  Un fichier existant demande confirmation avant remplacement.
+- **Importer** vérifie le document et affiche le nombre de repères et d'étapes.
+  **Confirmer** remplace le plan du bâtiment courant et revient au visualiseur ;
+  **Annuler** conserve le plan actuel. Un autre bâtiment ou un document invalide
+  est refusé. Les modèles et textures ne sont pas inclus dans le fichier.
+- **Retour au bâtiment** conserve le modèle choisi et sa position d'inspection.
+  Un échec de sauvegarde après import conserve le nouveau plan en mémoire et
+  bloque la navigation ; **Enregistrer** permet de réessayer.
+
+Sur Quest, le dossier proposé est le dossier externe de l'application, sous
+`Android/data/com.etib.getting_started/files/plans/`. Le même modèle doit être
+embarqué sur les deux appareils. Avec un casque connecté et autorisé :
+
+```sh
+adb push intervention.xiderplan /sdcard/Android/data/com.etib.getting_started/files/plans/intervention.xiderplan
+adb pull /sdcard/Android/data/com.etib.getting_started/files/plans/intervention.xiderplan
+```
+
+Créer ce dossier avec `adb shell mkdir -p` s'il n'existe pas encore. Le document
+est versionné et lisible comme texte ; ne pas le modifier à la main. Le partage
+copie le fichier, sans synchronisation automatique entre les appareils.
+
+## Donner des consignes aux étapes
+
+Dans **Fichiers**, la section **Étapes du parcours** permet de parcourir les
+points, d'ajouter une courte consigne et de marquer une étape terminée.
+**Appliquer consigne** garde la saisie ; changer d'étape, exporter ou revenir au
+bâtiment applique aussi une consigne valide. Une saisie invalide bloque ce départ
+et reste modifiable. **Réouvrir étape** remet une étape à faire.
+
+Les modifications sont sauvegardées au retour au bâtiment et voyagent avec le
+fichier `.xiderplan`. Les anciens plans sont lus avec leurs étapes à faire et
+sans consigne ajoutée. Les consignes peuvent contenir jusqu'à 120 octets UTF-8,
+sur une ligne ; elles sont affichées entièrement sur plusieurs lignes dans la
+barre de guidage.
+
 ## Suivre le parcours avec la caméra
 
 Sur ordinateur, choisir **Terminer** après le tracé, puis **Suivre**. La caméra
 cadre le premier point depuis sa surface. La barre flottante affiche le numéro
 d’étape et le nom du repère, ou « Point intermédiaire ».
 
-- **Suivante** et **Précédente** cadrent les étapes une par une, avec une
+- **Suiv.** et **Préc.** cadrent les étapes une par une, avec une
   transition progressive. La visite attend une commande à chaque étape.
+- **Valider** marque explicitement l’étape terminée et l’enregistre sans avancer.
+  **Réouvrir** permet de la remettre à faire.
 - **Quitter** ou **Échap** ramène la caméra à sa position et orientation de départ.
 - Pendant la visite et le retour, le déplacement libre, les transformations du
-  modèle, le changement de bâtiment et l’édition du plan sont suspendus.
+  modèle, le changement de bâtiment et l’édition géométrique sont suspendus.
+  La validation de l’étape reste disponible.
 
 Le suivi conserve le parcours et ses données enregistrées. Il cadre les points
 de la maquette : les déplacements entre les cadrages ne calculent ni collisions
 ni passages praticables. Sur Meta Quest, le suivi automatique est indisponible ;
-le casque conserve sa caméra suivie physiquement.
+le casque conserve sa caméra suivie physiquement. Les étapes peuvent être lues et
+validées dans l’écran du plan.
 
 ## Préparer le scan du collègue
 
@@ -170,12 +219,26 @@ Le placement utilise le rayon de visée au relâchement du bouton **A** de la
 manette droite, après avoir sélectionné un outil. Le fonctionnement sur casque physique reste à valider.
 Voir `platforms/android/README.md` pour les prérequis Android.
 
+Le bouton **Activer AR** demande le passthrough si le runtime du casque le prend
+réellement en charge. **Désactiver AR** revient en VR ; **Annuler AR** annule une
+demande encore en attente. L'état affiché suit le runtime et les échecs restent
+visibles. Les déplacements artificiels sont suspendus pendant le passthrough ;
+le suivi physique de la tête reste actif. Sur ordinateur ou matériel incompatible,
+le bouton indique **AR indisponible**.
+
+Ce mode présente encore la maquette virtuelle sur le fond réel. Le calage à
+l’échelle 1:1 sur le bâtiment et les ancrages spatiaux persistants ne sont pas
+implémentés. Ils demandent un parcours de calibration et une validation avec
+le casque et des références physiques ; le déplacement X/Y/Z du visualiseur
+ne fournit pas ce calage.
+
 ## Limites de cette étape
 
 - La vue est une maquette redimensionnée pour l'exploration, sans échelle
   métrique ni calage sur le bâtiment physique.
-- Le casque conserve le mode VR du starter. Le passthrough, les ancrages AR
-  et le guidage des étapes dans le casque restent à réaliser.
+- Le casque démarre en VR et peut demander le passthrough. Le calage spatial,
+  les ancrages persistants et le guidage situé restent à réaliser et tester sur
+  le matériel. Aucune validation physique n'a été effectuée dans cette session.
 - Les zones sont des cercles orientés selon la surface à leur centre ; elles
   ne se déforment pas pour épouser les angles ou les courbes du scan.
 - Simplifier les scans lourds et mesurer les performances sur l'appareil cible.

@@ -44,7 +44,8 @@ namespace app::scenes
 					const building::InterventionPlan &plan,
 					std::function<void(const std::string &)> feedback,
 					std::function<void()> onStart,
-					std::function<void(std::uint64_t)> onSelect);
+					std::function<void(std::uint64_t)> onSelect,
+					std::function<void(std::size_t)> onComplete);
 		/** @brief Restore the camera if its scene is destroyed during a tour.
 		 */
 		~RouteCamera();
@@ -76,10 +77,15 @@ namespace app::scenes
 			_panel;	   ///< Floating background.
 		std::shared_ptr<guillaume::entities::Text>
 			_title;	   ///< Current step and name.
-		std::array<std::shared_ptr<guillaume::entities::View>, 3>
+		std::array<std::shared_ptr<guillaume::entities::View>, 4>
 			_tiles;	   ///< Previous/next/quit hit regions.
-		std::array<std::shared_ptr<guillaume::entities::Text>, 3>
+		std::array<std::shared_ptr<guillaume::entities::Text>, 4>
 			_labels;	///< Visible control labels.
+		std::array<std::shared_ptr<guillaume::entities::Text>, 5>
+			_notes;	   ///< Separate UTF-8 lines; the renderer has no newline
+					   ///< layout.
+		std::function<void(std::size_t)>
+			_onComplete;	///< Persist deliberate validation.
 		building::CameraFrame
 			_drawnFrame;		///< View used for the last submitted HUD.
 		float _distance = 0;	///< Last HUD depth for hit testing.

@@ -283,6 +283,8 @@ namespace app::scenes::gallery
 
 		private:
 		enum class BuildingSource { Example, Room, Scan };
+		BuildingSource _source =
+			BuildingSource::Example;	///< Current portable-plan model.
 		/** @brief Load a packaged model; a failure preserves the current view.
 		 */
 		bool loadBuilding(BuildingSource source);
@@ -300,6 +302,10 @@ namespace app::scenes::gallery
 			_viewport;	  ///< Fixed model area.
 		std::shared_ptr<guillaume::entities::Mesh>
 			_model;	   ///< Model in the overview.
+		std::shared_ptr<guillaume::entities::Button>
+			_arButton;	  ///< Optional passthrough control.
+		std::shared_ptr<guillaume::entities::Text>
+			_arStatus;	  ///< Actual headset mode.
 		std::shared_ptr<guillaume::entities::Text> _status;	   ///< Load result.
 		std::shared_ptr<guillaume::entities::Text>
 			_readout;	 ///< View settings.

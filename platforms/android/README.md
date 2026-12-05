@@ -107,18 +107,38 @@ adb logcat --pid="$(adb shell pidof -s com.etib.getting_started)"
 | `python.stdout`, `python.stderr` | what the script prints |
 | `evan::...`, `guillaume::...`, `utility::...` | the libraries |
 
-## Passthrough and hand tracking
+## Optional passthrough review
 
-The application starts in VR. evan can enable the AR extensions of the
-runtime: call `platform->setOptionArExtensionsEnabled(true)` in
-`app/cpp/main.cpp` before the engine is created, and declare what you use in
-`app/AndroidManifest.xml`:
+The application starts in VR. The host enables only optional passthrough instance
+extensions before creating evan 2026.4.22; the manifest declares passthrough as
+optional, so unsupported devices retain VR. In the viewer, **Activer AR** requests
+passthrough, **Désactiver AR** returns to VR, and **Annuler AR** cancels a pending
+request. Capability and enabled status come from the runtime. No camera pose is
+overridden; artificial locomotion is disabled while AR is active.
 
-```xml
-<uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="true" />
-<uses-feature android:name="oculus.software.handtracking" android:required="false" />
-<uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
-```
+The host applies the public platform API between frames to obtain actual errors
+and NotReady results, and synchronizes the renderer's transparent background with
+the actual mode. It stops passthrough in the derived engine destructor, before
+evan destroys its XR session and instance. This guards the pinned backend's
+passthrough-member destruction order.
+
+This is passthrough review of a virtual maquette. Metric physical registration
+and persistent spatial anchors are not implemented. A connected, authorized
+headset and physical calibration references are still required for that work.
+No device was connected for the present implementation.
+
+### Device validation checklist
+
+1. Install the CI APK and open the scanned room. Check controller selection,
+   access/risk placement after translation, and route editing.
+2. Push a matching `.xiderplan` to the app's external `files/plans/` directory,
+   import it, inspect instructions and validate/reopen an intervention step.
+3. Activate AR: verify the real background, head tracking, and lack of artificial
+   thumbstick locomotion. Disable AR and check opaque VR rendering returns.
+4. Check a cancelled activation, unavailable runtime, system-overlay focus loss,
+   pause/resume and application exit without invalid XR handle errors.
+5. Measure frame rate and memory on the full room scan before trying a heavier
+   OBJ. Desktop callbacks and CI compilation do not replace these device checks.
 
 ## Renaming
 

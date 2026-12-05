@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -54,11 +55,14 @@ namespace app::scenes
 		~BuildingAnnotations();
 		/** @brief Build the toolbox; the caller includes it in the root layout.
 		 */
-		std::shared_ptr<guillaume::entities::View> buildPanel(
-			const std::shared_ptr<guillaume::entities::View> &parent);
+		std::shared_ptr<guillaume::entities::View>
+			buildPanel(const std::shared_ptr<guillaume::entities::View> &parent,
+					   std::function<void()> openFiles = {});
 		/** @brief Block a model switch if a save failed and edits would be
 		 * lost. */
 		bool canSwitchModel(void);
+		/** @brief Snapshot the current plan for the portable file scene. */
+		bool prepareFileExchange(void);
 		/** @brief Keep the inspected geometry fixed until camera restoration.
 		 */
 		bool canChangeView(void);

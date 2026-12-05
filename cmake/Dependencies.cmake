@@ -17,7 +17,8 @@ include(FetchContent)
 # evan and guillaume both build against utility's main branch. It is declared
 # first so that this revision is the one they both get.
 set(APP_UTILITY_REVISION   dde6d86ad13972f208a1cdb90058bfd9f1a132d3)
-set(APP_EVAN_REVISION      v2026.4.7)
+# Runtime passthrough probing and lifecycle are available in this release.
+set(APP_EVAN_REVISION      v2026.4.22)
 # guillaume 2026.6.1 (the revision has no tag yet).
 set(APP_GUILLAUME_REVISION 15a2426dfa7892823126cfc6eb653d81f06fd093)
 # mais has no release tag yet. The application needs ScriptArgument::native()

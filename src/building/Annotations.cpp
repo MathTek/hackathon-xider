@@ -43,7 +43,6 @@ namespace app::building
 		constexpr std::size_t maximumAnnotations = 128;
 		constexpr std::size_t maximumRoutePoints = 128;
 		constexpr std::size_t maximumLabelBytes	 = 120;
-		constexpr std::size_t maximumPlanBytes	 = 64 * 1024;
 
 		bool finite(const Vec3 &value)
 		{
@@ -166,31 +165,52 @@ namespace app::building
 					&& annotation.radius > 0);
 		}
 
-		const Annotation *findAnnotation(const InterventionPlan &plan, std::uint64_t id)
+		const Annotation *findAnnotation(const InterventionPlan &plan,
+										 std::uint64_t id)
 		{
-			const auto found = std::find_if(plan.annotations.begin(), plan.annotations.end(),
-				[id](const auto &annotation) { return annotation.id == id; });
+			const auto found =
+				std::find_if(plan.annotations.begin(), plan.annotations.end(),
+							 [id](const auto &annotation) {
+								 return annotation.id == id;
+							 });
 			return found == plan.annotations.end() ? nullptr : &*found;
 		}
 
 		bool validPlan(const InterventionPlan &plan)
 		{
 			if (plan.nextId == 0 || plan.annotations.size() > maximumAnnotations
-				|| plan.route.size() > maximumRoutePoints) return false;
-			for (std::size_t index = 0; index < plan.annotations.size(); ++index) {
+				|| plan.route.size() > maximumRoutePoints)
+				return false;
+			for (std::size_t index = 0; index < plan.annotations.size();
+				 ++index) {
 				const auto &annotation = plan.annotations[index];
-				if (!validAnnotation(annotation) || annotation.id >= plan.nextId) return false;
+				if (!validAnnotation(annotation)
+					|| annotation.id >= plan.nextId)
+					return false;
 				for (std::size_t earlier = 0; earlier < index; ++earlier)
-					if (plan.annotations[earlier].id == annotation.id) return false;
+					if (plan.annotations[earlier].id == annotation.id)
+						return false;
 			}
 			for (std::size_t index = 0; index < plan.route.size(); ++index) {
 				const auto &step = plan.route[index];
+				if (!step.instruction.empty() && !validName(step.instruction))
+					return false;
 				if (step.annotationId) {
 					const auto marker = findAnnotation(plan, step.annotationId);
-					if (!marker || (index == 0 && marker->kind != AnnotationKind::Access)
-						|| (index > 0 && plan.route[index - 1].annotationId == step.annotationId)) return false;
-				} else if (index == 0 || !finite(step.point) || !finite(step.normal)
-					|| std::abs(length({ step.normal[0], step.normal[1], step.normal[2] }) - 1) > 1e-5) return false;
+					if (!marker
+						|| (index == 0
+							&& marker->kind != AnnotationKind::Access)
+						|| (index > 0
+							&& plan.route[index - 1].annotationId
+								== step.annotationId))
+						return false;
+				} else if (index == 0 || !finite(step.point)
+						   || !finite(step.normal)
+						   || std::abs(length({ step.normal[0], step.normal[1],
+												step.normal[2] })
+									   - 1)
+							   > 1e-5)
+					return false;
 			}
 			return true;
 		}
@@ -240,19 +260,34 @@ namespace app::building
 
 			float floatValue()
 			{
-				const auto value  = token();
-				float number	  = 0;
-				const auto result = std::from_chars(
-					value.data(), value.data() + value.size(), number);
-				if (result.ec != std::errc {}
-					|| result.ptr != value.data() + value.size()
-					|| !std::isfinite(number)) {
+				const auto value = token();
+				// NDK 27's libc++ has no floating from_chars. Parse with the
+				// classic locale into double so float subnormals round-trip.
+				std::istringstream input { std::string(value) };
+				input.imbue(std::locale::classic());
+				double parsed = 0;
+				input >> parsed;
+				if (!input || input.peek() != std::char_traits<char>::eof()
+					|| !std::isfinite(parsed) || value.front() == '+')
 					malformed();
+				const double maximum = std::numeric_limits<float>::max();
+				// max_digits10 may print FLT_MAX slightly above its exact
+				// double value; accept only the half-ULP rounding interval.
+				if (std::abs(parsed) > maximum) {
+					const double halfUlp = std::ldexp(
+						maximum, -std::numeric_limits<float>::digits - 1);
+					if (std::abs(parsed) - maximum >= halfUlp)
+						malformed();
+					return parsed < 0 ? -std::numeric_limits<float>::max()
+									  : std::numeric_limits<float>::max();
 				}
-				return number;
+				const float result = static_cast<float>(parsed);
+				if (result == 0 && parsed != 0)
+					malformed();
+				return result;
 			}
 
-			std::string label()
+			std::string label(bool allowEmpty = false)
 			{
 				skipWhitespace();
 				if (_position == _input.size() || _input[_position++] != '"') {
@@ -265,7 +300,8 @@ namespace app::building
 						if ((_position != _input.size()
 							 && !whitespace(
 								 static_cast<unsigned char>(_input[_position])))
-							|| !validName(value)) {
+							|| (!(allowEmpty && value.empty())
+								&& !validName(value))) {
 							malformed();
 						}
 						return value;
@@ -514,17 +550,23 @@ namespace app::building
 			return false;
 		}
 		if (std::any_of(plan.route.begin(), plan.route.end(),
-			[id](const auto &step) { return step.annotationId == id; })) plan.route.clear();
+						[id](const auto &step) {
+							return step.annotationId == id;
+						}))
+			plan.route.clear();
 		plan.annotations.erase(found);
 		return true;
 	}
 
 	bool appendRouteAnnotation(InterventionPlan &plan, std::uint64_t id)
 	{
-		if (!validPlan(plan) || plan.route.size() >= maximumRoutePoints) return false;
+		if (!validPlan(plan) || plan.route.size() >= maximumRoutePoints)
+			return false;
 		const auto marker = findAnnotation(plan, id);
-		if (!marker || (plan.route.empty() && marker->kind != AnnotationKind::Access)
-			|| (!plan.route.empty() && plan.route.back().annotationId == id)) return false;
+		if (!marker
+			|| (plan.route.empty() && marker->kind != AnnotationKind::Access)
+			|| (!plan.route.empty() && plan.route.back().annotationId == id))
+			return false;
 		plan.route.push_back({ id, {}, { 0, 0, 1 } });
 		return true;
 	}
@@ -532,38 +574,65 @@ namespace app::building
 	bool appendRouteSurface(InterventionPlan &plan, const SurfaceHit &hit)
 	{
 		const auto normal = normalized(hit.normal);
-		if (!validPlan(plan) || plan.route.empty() || plan.route.size() >= maximumRoutePoints
-			|| !normal || !finite(hit.point) || !std::isfinite(hit.distance) || hit.distance < 0) return false;
+		if (!validPlan(plan) || plan.route.empty()
+			|| plan.route.size() >= maximumRoutePoints || !normal
+			|| !finite(hit.point) || !std::isfinite(hit.distance)
+			|| hit.distance < 0)
+			return false;
 		plan.route.push_back({ 0, hit.point, *normal });
 		return true;
 	}
 
 	bool undoRoute(InterventionPlan &plan)
 	{
-		if (!validPlan(plan) || plan.route.empty()) return false;
+		if (!validPlan(plan) || plan.route.empty())
+			return false;
 		plan.route.pop_back();
 		return true;
 	}
 
 	bool clearRoute(InterventionPlan &plan)
 	{
-		if (!validPlan(plan) || plan.route.empty()) return false;
+		if (!validPlan(plan) || plan.route.empty())
+			return false;
 		plan.route.clear();
 		return true;
 	}
 
-	std::optional<SurfaceHit> resolveRoutePoint(const InterventionPlan &plan, std::size_t index)
+	std::optional<SurfaceHit> resolveRoutePoint(const InterventionPlan &plan,
+												std::size_t index)
 	{
-		if (index >= plan.route.size()) return {};
+		if (index >= plan.route.size())
+			return {};
 		const auto &step = plan.route[index];
 		if (step.annotationId) {
 			const auto marker = findAnnotation(plan, step.annotationId);
-			if (!marker || !validAnnotation(*marker)) return {};
+			if (!marker || !validAnnotation(*marker))
+				return {};
 			return SurfaceHit { marker->point, marker->normal, 0 };
 		}
 		const auto normal = normalized(step.normal);
-		if (!normal || !finite(step.point)) return {};
+		if (!normal || !finite(step.point))
+			return {};
 		return SurfaceHit { step.point, *normal, 0 };
+	}
+
+	bool setRouteInstruction(InterventionPlan &plan, std::size_t index,
+							 const std::string &instruction)
+	{
+		if (!validPlan(plan) || index >= plan.route.size()
+			|| (!instruction.empty() && !validName(instruction)))
+			return false;
+		plan.route[index].instruction = instruction;
+		return true;
+	}
+	bool setRouteCompleted(InterventionPlan &plan, std::size_t index,
+						   bool completed)
+	{
+		if (!validPlan(plan) || index >= plan.route.size())
+			return false;
+		plan.route[index].completed = completed;
+		return true;
 	}
 
 	std::string serializePlan(const InterventionPlan &plan)
@@ -574,7 +643,7 @@ namespace app::building
 		std::ostringstream output;
 		output.imbue(std::locale::classic());
 		output << std::setprecision(std::numeric_limits<float>::max_digits10)
-			   << "INTERVENTION_PLAN 2 " << plan.nextId << ' '
+			   << "INTERVENTION_PLAN 3 " << plan.nextId << ' '
 			   << plan.annotations.size() << '\n';
 		for (const auto &annotation: plan.annotations) {
 			output << annotation.id << ' ' << static_cast<int>(annotation.kind);
@@ -589,15 +658,22 @@ namespace app::building
 		}
 		output << "ROUTE " << plan.route.size() << '\n';
 		for (const auto &step: plan.route) {
-			if (step.annotationId) output << "A " << step.annotationId << '\n';
+			if (step.annotationId)
+				output << "A " << step.annotationId;
 			else {
 				output << "S";
-				for (float coordinate: step.point) output << ' ' << coordinate;
-				for (float coordinate: step.normal) output << ' ' << coordinate;
-				output << '\n';
+				for (float coordinate: step.point)
+					output << ' ' << coordinate;
+				for (float coordinate: step.normal)
+					output << ' ' << coordinate;
 			}
+			output << ' ' << (step.completed ? 1 : 0) << ' '
+				   << std::quoted(step.instruction) << '\n';
 		}
-		return output.str();
+		const auto result = output.str();
+		if (result.size() > maximumPlanBytes)
+			malformed();
+		return result;
 	}
 
 	InterventionPlan parsePlan(std::string_view data)
@@ -606,9 +682,10 @@ namespace app::building
 			malformed();
 		}
 		PlanReader reader(data);
-		if (reader.token() != "INTERVENTION_PLAN") malformed();
+		if (reader.token() != "INTERVENTION_PLAN")
+			malformed();
 		const auto version = reader.unsignedValue();
-		if (version != 1 && version != 2) {
+		if (version != 1 && version != 2 && version != 3) {
 			malformed();
 		}
 		InterventionPlan plan;
@@ -636,21 +713,34 @@ namespace app::building
 			annotation.name	  = reader.label();
 			plan.annotations.push_back(std::move(annotation));
 		}
-		if (version == 2) {
-			if (reader.token() != "ROUTE") malformed();
+		if (version >= 2) {
+			if (reader.token() != "ROUTE")
+				malformed();
 			const auto steps = reader.unsignedValue();
-			if (steps > maximumRoutePoints) malformed();
+			if (steps > maximumRoutePoints)
+				malformed();
 			plan.route.reserve(static_cast<std::size_t>(steps));
 			for (std::uint64_t index = 0; index < steps; ++index) {
 				RoutePoint step;
 				const auto type = reader.token();
 				if (type == "A") {
 					step.annotationId = reader.unsignedValue();
-					if (!step.annotationId) malformed();
+					if (!step.annotationId)
+						malformed();
 				} else if (type == "S") {
-					for (auto &coordinate: step.point) coordinate = reader.floatValue();
-					for (auto &coordinate: step.normal) coordinate = reader.floatValue();
-				} else malformed();
+					for (auto &coordinate: step.point)
+						coordinate = reader.floatValue();
+					for (auto &coordinate: step.normal)
+						coordinate = reader.floatValue();
+				} else
+					malformed();
+				if (version >= 3) {
+					const auto completed = reader.unsignedValue();
+					if (completed > 1)
+						malformed();
+					step.completed	 = completed != 0;
+					step.instruction = reader.label(true);
+				}
 				plan.route.push_back(step);
 			}
 		}

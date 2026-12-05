@@ -28,6 +28,8 @@
 #include <stdexcept>
 
 #include <guillaume/components/button.hpp>
+#include <guillaume/components/bound.hpp>
+#include <guillaume/entities/button.hpp>
 #include <guillaume/components/focus.hpp>
 #include <guillaume/components/mesh.hpp>
 #include <guillaume/components/ring.hpp>
@@ -39,6 +41,7 @@
 #include "AppContext.hpp"
 #include "Frame.hpp"
 #include "building/Annotations.hpp"
+#include "building/PlanArchive.hpp"
 #include "scenes/gallery/GalleryPages.hpp"
 
 namespace
@@ -103,10 +106,10 @@ namespace
 		return result;
 	}
 
-	void clickBuilding(
+	app::building::Ray clickBuilding(
 		Page &page, const utility::graphic::ViewF &view,
 		const std::shared_ptr<utility::RessourceProvider> &resources,
-		app::building::Vec3 target = { -2.0f, 1.5f, 2.0f })
+		app::building::Vec3 target = { -2.0f, 1.5f, 2.0f }, bool queue = true)
 	{
 		auto model		= resources->loadModel("building/demo.obj");
 		const auto size = model->computeBoundingSize();
@@ -115,8 +118,9 @@ namespace
 		for (const auto &triangle: triangles(*model)) {
 			for (const auto &point: { triangle.a, triangle.b, triangle.c }) {
 				for (std::size_t axis = 0; axis < 3; ++axis) {
-					minimum[axis] = std::min(minimum[axis], point[axis]);
-					maximum[axis] = std::max(maximum[axis], point[axis]);
+					const float value = point[static_cast<int>(axis)];
+					minimum[axis]	  = std::min(minimum[axis], value);
+					maximum[axis]	  = std::max(maximum[axis], value);
 				}
 			}
 		}
@@ -152,13 +156,16 @@ namespace
 			const auto rotated =
 				pose.getOrientation().rotateVector(local * scale);
 			const auto origin = view.getPose().getPosition();
-			app::context().pointer.releases.push_back(
-				{ { origin[0], origin[1], origin[2] },
-				  { center[0] + rotated[0] - origin[0],
-					center[1] + rotated[1] - origin[1],
-					center[2] + rotated[2] - origin[2] } });
-			app::presentStatus(app::context());
-			return;
+			const app::building::Ray ray { { origin[0], origin[1], origin[2] },
+										   { center[0] + rotated[0] - origin[0],
+											 center[1] + rotated[1] - origin[1],
+											 center[2] + rotated[2]
+												 - origin[2] } };
+			if (queue) {
+				app::context().pointer.releases.push_back(ray);
+				app::presentStatus(app::context());
+			}
+			return ray;
 		}
 		throw std::runtime_error("Model entity missing");
 	}
@@ -221,6 +228,100 @@ int main(void)
 		const auto key = "building.plan.v1."
 			+ app::building::modelFingerprint(triangles(
 				*resources->loadModel("building/demo.obj")));
+		// The visible model remains pickable after moving beyond its original
+		// panel.
+		for (const auto &[control, count]:
+			 std::vector<std::pair<std::string, int>> { { "X -", 25 },
+														{ "Y +", 25 },
+														{ "Loin", 30 },
+														{ "Proche", 10 } }) {
+			guillaume::LocalStorage movedStorage(":memory:");
+			guillaume::SessionStorage movedSession;
+			Page moved(resources, movedStorage, movedSession);
+			enter(moved, view);
+			for (int index = 0; index < count; ++index)
+				press(moved, control);
+			press(moved, "Accès");
+			clickBuilding(moved, view, resources);
+			require(movedStorage.getItem(key).has_value(),
+					"translated surfaces must accept access placement");
+			press(moved, "Risque");
+			clickBuilding(moved, view, resources, { 1, 1.5f, 2 });
+			auto translated =
+				app::building::parsePlan(*movedStorage.getItem(key));
+			require(translated.annotations.size() == 2,
+					"translated surfaces must accept risk placement");
+			press(moved, "Préc.");
+			press(moved, "Tracer");
+			press(moved, "+ repère");
+			clickBuilding(moved, view, resources, { -0.5f, 2.7f, 2 });
+			require(app::building::parsePlan(*movedStorage.getItem(key))
+							.route.size()
+						== 2,
+					"translated surfaces must accept route waypoints");
+			// Put a real UI button over the same surface ray: UI must win.
+			press(moved, "Terminer");
+			press(moved, "Accès");
+			const auto before = *movedStorage.getItem(key);
+			const auto ray =
+				clickBuilding(moved, view, resources, { -2, 1.5f, 2 }, false);
+			auto &registry = moved.getComponentRegistry();
+			guillaume::entities::Button::Builder blockerBuilder(
+				registry, moved.getEntityRegistry());
+			auto blocker = blockerBuilder.makeButton(
+				nullptr, "Overlay",
+				[] {
+				},
+				guillaume::entities::Button::Color::Tonal,
+				guillaume::entities::Button::Shape::Round,
+				guillaume::entities::Button::Size::Small, false);
+			registry
+				.getComponent<guillaume::components::Transform>(
+					blocker->getIdentifier())
+				.setPose(utility::graphic::PoseF(
+					utility::graphic::PositionF(
+						ray.origin[0] + ray.direction[0] * 0.99f - 5,
+						ray.origin[1] + ray.direction[1] * 0.99f + 43,
+						ray.origin[2] + ray.direction[2] * 0.99f),
+					utility::graphic::OrientationF()));
+			registry
+				.getComponent<guillaume::components::Bound>(
+					blocker->getIdentifier())
+				.setWidth(60)
+				.setHeight(40);
+			app::context().pointer.releases.push_back(ray);
+			app::presentStatus(app::context());
+			require(movedStorage.getItem(key) == before,
+					"UI accessibility targets over a translated surface must "
+					"not place markers");
+			if (control == "X -") {
+				press(moved, "Fichiers");
+				auto &exchange = app::context().planExchange;
+				require(!exchange.document.empty() && exchange.source == 0,
+						"opening file actions must preserve the chosen model");
+				auto imported = app::building::parsePlanArchive(
+					exchange.document, exchange.geometry, exchange.diagonal);
+				imported.annotations[0].name = "Entrée importée";
+				exchange.pendingImport =
+					app::building::makePlanArchive(exchange.geometry, imported);
+				moved.onExit();
+				moved.onEnter();
+				moved.placeEntitiesInFrontOfView(view);
+				app::presentStatus(app::context());
+				require(app::building::parsePlan(*movedStorage.getItem(key))
+								.annotations[0]
+								.name
+							== "Entrée importée",
+						"returning must apply and persist the confirmed import "
+						"to the matching model");
+				const auto returned = clickBuilding(moved, view, resources,
+													{ -2, 1.5f, 2 }, false);
+				require(returned.direction == ray.direction,
+						"returning from plan files must restore the displaced "
+						"overview");
+			}
+			moved.onExit();
+		}
 		Page page(resources, storage, session);
 		page.onEnter();
 		bool roomSelected = false;
@@ -294,6 +395,13 @@ int main(void)
 				"undo must remove only the last route step");
 		press(page, "+ repère");
 		press(page, "Terminer");
+		plan = app::building::parsePlan(*storage.getItem(key));
+		const std::string fullInstruction = "É" + std::string(118, 'W');
+		require(app::building::setRouteInstruction(plan, 0, fullInstruction),
+				"the full instruction must be valid");
+		storage.setItem(key, app::building::serializePlan(plan));
+		page.onExit();
+		enter(page, view);
 		// Camera following is transient: it must never change the saved plan.
 		auto &camera = app::context().cameraTour;
 		app::building::CameraFrame cameraFrame;
@@ -309,12 +417,36 @@ int main(void)
 		for (int frame = 0; frame < 8; ++frame)
 			(void)camera.advance(0.1);
 		app::presentStatus(app::context());
+		std::string drawnInstruction;
+		std::size_t instructionLines = 0;
+		for (const auto &entity: page.getEntitiesBreadthFirst()) {
+			auto &registry = page.getComponentRegistry();
+			if (!registry.hasComponent<guillaume::components::Text>(
+					entity->getIdentifier()))
+				continue;
+			const auto &content =
+				registry
+					.getComponent<guillaume::components::Text>(
+						entity->getIdentifier())
+					.getContent();
+			if (content.starts_with("ÉW") || content.starts_with("W")) {
+				require(
+					content.find('\n') == std::string::npos
+						&& content.size() <= 25,
+					"HUD instructions must use separate bounded render lines");
+				drawnInstruction += content;
+				++instructionLines;
+			}
+		}
+		require(drawnInstruction == fullInstruction && instructionLines == 5,
+				"the HUD must preserve the complete UTF-8 instruction across "
+				"lines");
 		require(camera.frame().pose.position != cameraFrame.pose.position,
 				"following must move the camera toward the selected surface");
-		clickHud(page, "Suivante");
+		clickHud(page, "Suiv.");
 		require(camera.step() == 1,
 				"the floating next control must select the next route step");
-		clickHud(page, "Précédente");
+		clickHud(page, "Préc.");
 		require(
 			camera.step() == 0,
 			"the floating previous control must select the prior route step");
@@ -322,8 +454,17 @@ int main(void)
 		clickBuilding(page, view, resources);
 		press(page, "Pièce scannée");
 		press(page, "Effacer tracé");
+		press(page, "Fichiers");
+		require(!page.wantsToSwitch(),
+				"file exchange must remain blocked during camera guidance");
 		require(storage.getItem(key) == beforeTour,
 				"guided viewing must block plan edits and model changes");
+		clickHud(page, "Valider");
+		require(
+			app::building::parsePlan(*storage.getItem(key)).route[0].completed
+				&& camera.active(),
+			"validating the guided step must persist completion without ending "
+			"the visit");
 		clickHud(page, "Quitter");
 		require(
 			!camera.active() && camera.busy(),
@@ -413,6 +554,36 @@ int main(void)
 				"an unreadable plan must never be replaced with an empty plan");
 		unreadable.onExit();
 
+		{
+			FailingStorage importedStorage;
+			importedStorage.setItem(key, app::building::serializePlan({}));
+			app::building::InterventionPlan importedPlan;
+			app::building::addAnnotation(
+				importedPlan, app::building::AnnotationKind::Access,
+				{ { -2, 1.5f, 2 }, { 0, 0, 1 }, 0 }, 0, "Import à conserver");
+			auto &exchange		   = app::context().planExchange;
+			exchange.source		   = 0;
+			exchange.pendingImport = app::building::makePlanArchive(
+				key.substr(std::string("building.plan.v1.").size()),
+				importedPlan);
+			importedStorage.failWrites = true;
+			Page importedPage(resources, importedStorage, session);
+			importedPage.onEnter();
+			importedPage.placeEntitiesInFrontOfView(view);
+			app::presentStatus(app::context());
+			press(importedPage, "Accueil");
+			require(!importedPage.wantsToSwitch(),
+					"a failed imported-plan save must block navigation and "
+					"retain the replacement");
+			importedStorage.failWrites = false;
+			press(importedPage, "Enregistrer");
+			require(app::building::parsePlan(*importedStorage.getItem(key))
+							.annotations[0]
+							.name
+						== "Import à conserver",
+					"retry must preserve the unsaved imported plan");
+			importedPage.onExit();
+		}
 		// A failed write must retain edits and block navigation until retry
 		// works.
 		FailingStorage failing;

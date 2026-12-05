@@ -106,6 +106,40 @@ namespace
 		require(eraseAnnotation(plan, 3) && plan.route.size() == 1,
 				"deleting an unrelated marker keeps the route");
 	}
+	void stepDetails()
+	{
+		InterventionPlan plan;
+		addAnnotation(plan, AnnotationKind::Access,
+					  { { 0, 0, 0 }, { 0, 0, 1 }, 0 }, 0, "Entrée");
+		appendRouteAnnotation(plan, 1);
+		appendRouteSurface(plan, { { 1, 0, 0 }, { 0, 0, 1 }, 0 });
+		require(
+			setRouteInstruction(plan, 0, "Vérifier l'accès puis \"avancer\""),
+			"step instructions must accept valid UTF-8 and quoted text");
+		require(setRouteCompleted(plan, 0, true),
+				"step completion must be explicit and editable");
+		const auto saved  = serializePlan(plan);
+		const auto loaded = parsePlan(saved);
+		require(loaded.route[0].instruction == plan.route[0].instruction
+					&& loaded.route[0].completed && !loaded.route[1].completed,
+				"step details must survive persistence independently");
+		require(!setRouteInstruction(plan, 0, std::string(121, 'x'))
+					&& !setRouteInstruction(plan, 9, "Other")
+					&& !setRouteInstruction(plan, 0, "line\nnext")
+					&& !setRouteCompleted(plan, 9, true),
+				"invalid step edits must be rejected");
+		require(serializePlan(plan) == saved,
+				"invalid instructions must not mutate the plan");
+		require(setRouteInstruction(plan, 0, "")
+					&& setRouteCompleted(plan, 0, false),
+				"instruction and completion can be cleared");
+		const auto migrated = parsePlan("INTERVENTION_PLAN 2 2 1\n1 0 0 0 0 0 "
+										"0 1 0 \"Entry\"\nROUTE 1\nA 1\n");
+		require(migrated.route[0].instruction.empty()
+					&& !migrated.route[0].completed,
+				"older route plans must migrate without inventing instructions "
+				"or completion");
+	}
 	void persistence()
 	{
 		const std::string legacy = "INTERVENTION_PLAN 1 3 2\n1 0 0 0 0 0 0 1 0 "
@@ -126,8 +160,8 @@ namespace
 						== resolveRoutePoint(restored, i)->point,
 					"round trip must preserve resolved route anchors");
 		}
-		require(serialized.starts_with("INTERVENTION_PLAN 2 "),
-				"new plans must use the route-aware version");
+		require(serialized.starts_with("INTERVENTION_PLAN 3 "),
+				"new plans must use the step-aware version");
 		require(serializePlan(restored) == serialized,
 				"route serialization must be deterministic");
 		for (const auto &tail:
@@ -177,6 +211,7 @@ int main()
 {
 	try {
 		editing();
+		stepDetails();
 		persistence();
 		limits();
 		std::cout << "all route checks passed\n";

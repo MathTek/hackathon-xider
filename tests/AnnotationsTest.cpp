@@ -256,7 +256,7 @@ namespace
 			parsePlan(serializePlan(InterventionPlan {})).annotations.empty(),
 			"empty plans round trip");
 		expectRejected("", "missing data is rejected");
-		expectRejected("INTERVENTION_PLAN 3 1 0\n",
+		expectRejected("INTERVENTION_PLAN 4 1 0\n",
 					   "unknown versions are rejected");
 		expectRejected("INTERVENTION_PLAN 1 1 129\n",
 					   "oversized record counts are rejected");

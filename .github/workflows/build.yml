@@ -1,6 +1,7 @@
 name: Build CI
 
 on:
+  workflow_dispatch:
   push:
     branches: ["main"]
   pull_request:
@@ -9,6 +10,13 @@ on:
 env:
   LUNARG_VULKAN_SDK_VERSION: 1.4.304.1
   PYTHON_VERSION: "3.12"
+
+# Keep checks read-only and replace obsolete runs when the branch advances.
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

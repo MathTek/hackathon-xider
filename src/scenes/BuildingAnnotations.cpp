@@ -31,6 +31,8 @@
 #include <stdexcept>
 
 #include <guillaume/components/bound.hpp>
+#include <guillaume/components/button.hpp>
+#include <guillaume/components/text_field.hpp>
 #include <guillaume/components/color.hpp>
 #include <guillaume/components/ellipse.hpp>
 #include <guillaume/components/ring.hpp>
@@ -42,6 +44,7 @@
 #include <utility/graphic/ray.hpp>
 
 #include "AppContext.hpp"
+#include "building/PlanArchive.hpp"
 #include "scenes/RouteVisuals.hpp"
 #include "scenes/RouteCamera.hpp"
 
@@ -102,7 +105,8 @@ namespace app::scenes
 	BuildingAnnotations::~BuildingAnnotations() = default;
 
 	std::shared_ptr<entities::View> BuildingAnnotations::buildPanel(
-		const std::shared_ptr<entities::View> &parent)
+		const std::shared_ptr<entities::View> &parent,
+		std::function<void()> openFiles)
 	{
 		_routeCamera = std::make_unique<RouteCamera>(
 			_scene, parent, _plan,
@@ -118,6 +122,14 @@ namespace app::scenes
 			},
 			[this](std::uint64_t id) {
 				select(id);
+			},
+			[this](std::size_t index) {
+				if (index < _plan.route.size()
+					&& building::setRouteCompleted(
+						_plan, index, !_plan.route[index].completed)) {
+					_dirty = true;
+					save();
+				}
 			});
 		auto &registry = _scene.getComponentRegistry();
 		entities::View::Builder builder(registry, *parent);
@@ -132,8 +144,7 @@ namespace app::scenes
 			.setSpacing(8.0f);
 		entities::Text::Builder text(registry, *panel);
 		auto title = text.makeText(
-			panel, "Repères d'intervention",
-			guillaume::theme::TypeRole::TitleLarge,
+			panel, "Repères", guillaume::theme::TypeRole::TitleLarge,
 			guillaume::getActiveColor(SchemeColorRole::OnSurface));
 		_hint = text.makeText(
 			panel, "Choisis un outil de placement",
@@ -158,6 +169,9 @@ namespace app::scenes
 									  entities::Button::Shape::Round,
 									  entities::Button::Size::Small, false);
 		};
+		auto heading = row();
+		heading->setEntities(
+			{ title, button(heading, "Fichiers", std::move(openFiles)) });
 		auto tools = row();
 		tools->setEntities({ button(tools, "Accès",
 									[this] {
@@ -247,10 +261,33 @@ namespace app::scenes
 				  clearRoute();
 			  }) });
 		panel->setSpacing(6.0f);
-		panel->setEntities({ title, tools, _hint, selectionRow, _name, naming,
+		panel->setEntities({ heading, tools, _hint, selectionRow, _name, naming,
 							 sizing, actions, _saveStatus, _routeReadout,
 							 tracing, routeActions });
 		return panel;
+	}
+
+	bool BuildingAnnotations::prepareFileExchange(void)
+	{
+		if (!canSwitchModel())
+			return false;
+		try {
+			const auto geometry =
+				_key.substr(std::string("building.plan.v1.").size());
+			const auto document = _readOnly
+				? std::string {}
+				: building::makePlanArchive(geometry, _plan);
+			auto &exchange		= context().planExchange;
+			exchange.geometry	= geometry;
+			exchange.diagonal	= _diagonal;
+			exchange.document	= document;
+			exchange.pendingImport.clear();
+			return true;
+		} catch (const std::exception &error) {
+			_message = error.what();
+			refresh();
+			return false;
+		}
 	}
 
 	bool BuildingAnnotations::canSwitchModel(void)
@@ -288,10 +325,11 @@ namespace app::scenes
 			for (const auto &vertex: vertices) {
 				const auto point = vertex.getPosition();
 				for (std::size_t axis = 0; axis < 3; ++axis) {
-					if (!std::isfinite(point[axis]))
+					const float value = point[static_cast<int>(axis)];
+					if (!std::isfinite(value))
 						return false;
-					minimum[axis] = std::min(minimum[axis], point[axis]);
-					maximum[axis] = std::max(maximum[axis], point[axis]);
+					minimum[axis] = std::min(minimum[axis], value);
+					maximum[axis] = std::max(maximum[axis], value);
 				}
 			}
 			if (indices.size() % 3 != 0)
@@ -346,6 +384,24 @@ namespace app::scenes
 			_message  = "Plan illisible : édition désactivée";
 			std::cerr << "[building] cannot read intervention plan: "
 					  << error.what() << '\n';
+		}
+		auto &exchange = context().planExchange;
+		if (!exchange.pendingImport.empty()) {
+			try {
+				auto imported = building::parsePlanArchive(
+					exchange.pendingImport,
+					_key.substr(std::string("building.plan.v1.").size()),
+					_diagonal);
+				_plan	  = std::move(imported);
+				_readOnly = false;
+				_dirty	  = true;
+				save();
+				if (!_dirty)
+					_message = "Plan importé et enregistré";
+			} catch (const std::exception &error) {
+				_message = error.what();
+			}
+			exchange.pendingImport.clear();
 		}
 		_selected =
 			_plan.annotations.empty() ? 0 : _plan.annotations.front().id;
@@ -584,20 +640,26 @@ namespace app::scenes
 								   float scale)
 	{
 		const auto &registry = _scene.getComponentRegistry();
-		const auto viewportPose =
-			registry
-				.getComponent<components::Transform>(_viewport->getIdentifier())
-				.getPose();
-		const auto &viewportBound = registry.getComponent<components::Bound>(
-			_viewport->getIdentifier());
 		try {
 			const utility::graphic::RayF pointer(vector(worldRay.origin),
 												 vector(worldRay.direction));
-			// Tool clicks and other UI controls are outside this model area.
-			if (!guillaume::systems::hitTest(
-					pointer, viewportPose, viewportBound,
-					utility::math::Vector2F({ 0.0f, 0.0f })))
-				return;
+			// The model can leave its original viewport. Give interactive UI
+			// precedence, then intersect the actual transformed geometry.
+			for (const auto &entity: _scene.getEntitiesBreadthFirst()) {
+				const auto id = entity->getIdentifier();
+				if ((!registry.hasComponent<components::Button>(id)
+					 && !registry.hasComponent<components::TextField>(id))
+					|| !registry.hasComponent<components::Bound>(id)
+					|| !registry.hasComponent<components::Transform>(id))
+					continue;
+				if (guillaume::systems::hitTest(
+						pointer,
+						registry.getComponent<components::Transform>(id)
+							.getPose(),
+						registry.getComponent<components::Bound>(id),
+						guillaume::systems::hitMargin(registry, id)))
+					return;
+			}
 		} catch (const std::invalid_argument &) {
 			return;
 		}
