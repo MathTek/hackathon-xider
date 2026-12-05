@@ -30,7 +30,7 @@
 namespace app::building
 {
 	/// Height of the guided toolbar, including a complete short instruction.
-	inline constexpr float cameraTourHudHeight = 122;
+	inline constexpr float cameraTourHudHeight = 162;
 
 	/** @brief A world-space camera pose, without an engine or scripting
 	 * binding. */

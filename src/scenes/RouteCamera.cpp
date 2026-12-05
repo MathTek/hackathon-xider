@@ -61,21 +61,22 @@ namespace app::scenes
 				--end;
 			return name.substr(0, end) + "…";
 		}
-		std::string wrappedInstruction(const std::string &value)
+		std::array<std::string, 5> instructionLines(const std::string &value)
 		{
+			std::array<std::string, 5> result;
 			if (value.empty())
-				return "Aucune consigne";
-			std::string result;
-			int column = 0;
+				return { "Aucune consigne", "", "", "", "" };
+			std::size_t line = 0;
+			int column		 = 0;
 			for (unsigned char byte: value) {
 				if ((byte & 0xc0) != 0x80) {
-					if (column == 40) {
-						result += '\n';
+					if (column == 24) {
+						++line;
 						column = 0;
 					}
 					++column;
 				}
-				result += static_cast<char>(byte);
+				result.at(line) += static_cast<char>(byte);
 			}
 			return result;
 		}
@@ -135,9 +136,10 @@ namespace app::scenes
 		_title = text.makeText(
 			_owner, "Étape", guillaume::theme::TypeRole::BodySmall,
 			guillaume::getActiveColor(SchemeColorRole::OnSurface));
-		_note = text.makeText(
-			_owner, "Consigne", guillaume::theme::TypeRole::BodySmall,
-			guillaume::getActiveColor(SchemeColorRole::OnSurface));
+		for (auto &note: _notes)
+			note = text.makeText(
+				_owner, "", guillaume::theme::TypeRole::BodySmall,
+				guillaume::getActiveColor(SchemeColorRole::OnSurface));
 		const std::array<std::string, 4> labels { "Préc.", "Suiv.", "Valider",
 												  "Quitter" };
 		for (std::size_t index = 0; index < 4; ++index) {
@@ -159,7 +161,8 @@ namespace app::scenes
 		_owner->clearEntities();
 		_panel.reset();
 		_title.reset();
-		_note.reset();
+		for (auto &note: _notes)
+			note.reset();
 		for (auto &tile: _tiles)
 			tile.reset();
 		for (auto &label: _labels)
@@ -188,7 +191,8 @@ namespace app::scenes
 		if (x < -150 || x > 150 || y > _top
 			|| y < _top - building::cameraTourHudHeight)
 			return false;
-		if (y <= _top - 78 && y >= _top - 114) {
+		if (y <= _top - building::cameraTourHudHeight + 44
+			&& y >= _top - building::cameraTourHudHeight + 8) {
 			for (int index = 0; index < 4; ++index) {
 				const float center = static_cast<float>(index) * 74 - 111;
 				if (std::abs(x - center) > 33)
@@ -301,15 +305,22 @@ namespace app::scenes
 			+ std::to_string(tour.count()) + " · " + shortLabel(name)
 			+ (_plan.route[tour.step()].completed ? " · OK" : ""));
 		label(_title, -140, _top - 7, -_distance + 2);
-		_note->setContent(
-			wrappedInstruction(_plan.route[tour.step()].instruction));
-		label(_note, -140, _top - 28, -_distance + 2);
+		const auto lines =
+			instructionLines(_plan.route[tour.step()].instruction);
+		for (std::size_t index = 0; index < _notes.size(); ++index) {
+			_notes[index]->setContent(lines[index]);
+			label(_notes[index], -140,
+				  _top - 28 - 14 * static_cast<float>(index), -_distance + 2);
+		}
 		_labels[2]->setContent(_plan.route[tour.step()].completed ? "Réouvrir"
 																  : "Valider");
 		for (std::size_t index = 0; index < 4; ++index) {
 			const float x = static_cast<float>(index) * 74 - 111;
-			rectangle(_tiles[index], x, _top - 96, -_distance + 1, 66, 36);
-			label(_labels[index], x - 24, _top - 88, -_distance + 2);
+			rectangle(_tiles[index], x,
+					  _top - building::cameraTourHudHeight + 26, -_distance + 1,
+					  66, 36);
+			label(_labels[index], x - 24,
+				  _top - building::cameraTourHudHeight + 34, -_distance + 2);
 			const bool disabled = (index == 0 && tour.step() == 0)
 				|| (index == 1 && tour.step() + 1 == tour.count());
 			_tiles[index]->setColor(

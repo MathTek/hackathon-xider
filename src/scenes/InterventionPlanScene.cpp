@@ -59,7 +59,6 @@ namespace app::scenes
 			nullptr, utility::graphic::PoseF(),
 			guillaume::getActiveColor(SchemeColorRole::Surface), {});
 		_page->setAxis(entities::View::Axis::Vertical)
-			.setFixedWidth(600)
 			.setPadding(20)
 			.setSpacing(12)
 			.setBorderRadius(20);

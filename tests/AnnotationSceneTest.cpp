@@ -394,6 +394,13 @@ int main(void)
 				"undo must remove only the last route step");
 		press(page, "+ repère");
 		press(page, "Terminer");
+		plan = app::building::parsePlan(*storage.getItem(key));
+		const std::string fullInstruction = "É" + std::string(118, 'W');
+		require(app::building::setRouteInstruction(plan, 0, fullInstruction),
+				"the full instruction must be valid");
+		storage.setItem(key, app::building::serializePlan(plan));
+		page.onExit();
+		enter(page, view);
 		// Camera following is transient: it must never change the saved plan.
 		auto &camera = app::context().cameraTour;
 		app::building::CameraFrame cameraFrame;
@@ -409,6 +416,30 @@ int main(void)
 		for (int frame = 0; frame < 8; ++frame)
 			(void)camera.advance(0.1);
 		app::presentStatus(app::context());
+		std::string drawnInstruction;
+		std::size_t instructionLines = 0;
+		for (const auto &entity: page.getEntitiesBreadthFirst()) {
+			auto &registry = page.getComponentRegistry();
+			if (!registry.hasComponent<guillaume::components::Text>(
+					entity->getIdentifier()))
+				continue;
+			const auto &content =
+				registry
+					.getComponent<guillaume::components::Text>(
+						entity->getIdentifier())
+					.getContent();
+			if (content.starts_with("ÉW") || content.starts_with("W")) {
+				require(
+					content.find('\n') == std::string::npos
+						&& content.size() <= 25,
+					"HUD instructions must use separate bounded render lines");
+				drawnInstruction += content;
+				++instructionLines;
+			}
+		}
+		require(drawnInstruction == fullInstruction && instructionLines == 5,
+				"the HUD must preserve the complete UTF-8 instruction across "
+				"lines");
 		require(camera.frame().pose.position != cameraFrame.pose.position,
 				"following must move the camera toward the selected surface");
 		clickHud(page, "Suiv.");

@@ -81,8 +81,9 @@ namespace app::scenes
 			_tiles;	   ///< Previous/next/quit hit regions.
 		std::array<std::shared_ptr<guillaume::entities::Text>, 4>
 			_labels;	///< Visible control labels.
-		std::shared_ptr<guillaume::entities::Text>
-			_note;	  ///< Wrapped full step instruction.
+		std::array<std::shared_ptr<guillaume::entities::Text>, 5>
+			_notes;	   ///< Separate UTF-8 lines; the renderer has no newline
+					   ///< layout.
 		std::function<void(std::size_t)>
 			_onComplete;	///< Persist deliberate validation.
 		building::CameraFrame
