@@ -33,14 +33,16 @@ namespace app::building
 	 * @brief Overview controls, independent of the model's file units.
 	 */
 	struct ViewState {
-		float yawDegrees = -30.0f; ///< Rotation around the building's up axis.
-		float pitchDegrees = 20.0f; ///< Tilt relative to the viewer.
-		float zoom = 1.0f; ///< Overview magnification, between 0.5 and 1.5.
-		float offsetX = 0.0f; ///< Horizontal offset in viewer units.
-		float offsetY = 0.0f; ///< Vertical offset in viewer units.
-		float offsetZ = 0.0f; ///< Depth offset in viewer units.
+		float yawDegrees =
+			-30.0f;	   ///< Rotation around the building's up axis.
+		float pitchDegrees = 20.0f;	   ///< Tilt relative to the viewer.
+		float zoom = 1.0f;	  ///< Overview magnification, between 0.5 and 1.5.
+		float offsetX = 0.0f;	 ///< Horizontal offset in viewer units.
+		float offsetY = 0.0f;	 ///< Vertical offset in viewer units.
+		float offsetZ = 0.0f;	 ///< Depth offset in viewer units.
 
-		/** @brief Move the overview relative to the viewer without a range limit. */
+		/** @brief Move the overview relative to the viewer without a range
+		 * limit. */
 		void moveBy(float x, float y, float z)
 		{
 			offsetX += x;
@@ -57,7 +59,8 @@ namespace app::building
 		/** @brief Turn the model without accumulating unbounded angles. */
 		void turn(float degrees)
 		{
-			yawDegrees = std::fmod(yawDegrees + degrees + 540.0f, 360.0f) - 180.0f;
+			yawDegrees =
+				std::fmod(yawDegrees + degrees + 540.0f, 360.0f) - 180.0f;
 		}
 
 		/** @brief Tilt the model while keeping it upright. */
@@ -72,23 +75,26 @@ namespace app::building
 			zoom = std::clamp(zoom * factor, 0.5f, 1.5f);
 		}
 
-		/** @brief Restore the initial perspective, magnification and position. */
+		/** @brief Restore the initial perspective, magnification and position.
+		 */
 		void reset(void)
 		{
 			*this = ViewState {};
 		}
 
 		/**
-		 * @brief Fit all three dimensions inside the overview, including after rotation.
+		 * @brief Fit all three dimensions inside the overview, including after
+		 * rotation.
 		 * @param width Model width in file units.
 		 * @param height Model height in file units.
 		 * @param depth Model depth in file units.
-		 * @return XY fit size for guillaume's Mesh; this is not a real-world scale.
+		 * @return XY fit size for guillaume's Mesh; this is not a real-world
+		 * scale.
 		 * @throws std::invalid_argument When dimensions are unusable.
 		 */
 		float fitSize(float width, float height, float depth) const
 		{
-			const float diagonal = std::hypot(width, height, depth);
+			const float diagonal  = std::hypot(width, height, depth);
 			const float longestXY = std::max(width, height);
 			if (!std::isfinite(diagonal) || !std::isfinite(width)
 				|| !std::isfinite(height) || !std::isfinite(depth)
@@ -100,27 +106,34 @@ namespace app::building
 		}
 
 		/**
-		 * @brief Anchor the mesh around a fixed viewport centre, ahead of the page.
+		 * @brief Anchor the mesh around a fixed viewport centre, ahead of the
+		 * page.
 		 * @param width Model width in file units.
 		 * @param height Model height in file units.
 		 * @param depth Model depth in file units.
 		 * @param forward Forward axis after rotating the mesh.
 		 * @param pageForward Forward axis of the page facing the user.
 		 * @return Offset from viewport centre to the mesh's top-left anchor.
-		 * @note Compensates the rotated depth offset applied by pinned MeshRender.
+		 * @note Compensates the rotated depth offset applied by pinned
+		 * MeshRender.
 		 */
-		std::array<float, 3> meshOffset(float width, float height, float depth,
-			const std::array<float, 3> &forward,
-			const std::array<float, 3> &pageForward) const
+		std::array<float, 3>
+			meshOffset(float width, float height, float depth,
+					   const std::array<float, 3> &forward,
+					   const std::array<float, 3> &pageForward) const
 		{
-			const float scale = fitSize(width, height, depth) / std::max(width, height);
-			const float radius = std::hypot(width, height, depth) * scale / 2.0f;
+			const float scale =
+				fitSize(width, height, depth) / std::max(width, height);
+			const float radius =
+				std::hypot(width, height, depth) * scale / 2.0f;
 			const float depthOffset = depth * scale / 2.0f + 1.0f;
-			std::array<float, 3> offset { -width * scale / 2.0f, height * scale / 2.0f, 0.0f };
+			std::array<float, 3> offset { -width * scale / 2.0f,
+										  height * scale / 2.0f, 0.0f };
 			for (std::size_t axis = 0; axis < 3; ++axis) {
-				offset[axis] += forward[axis] * depthOffset - pageForward[axis] * (radius + 1.0f);
+				offset[axis] += forward[axis] * depthOffset
+					- pageForward[axis] * (radius + 1.0f);
 			}
 			return offset;
 		}
 	};
-}
+}	 // namespace app::building

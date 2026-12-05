@@ -33,24 +33,31 @@
 
 namespace app::building
 {
-	/** @brief Transient pointer data shared by a host and the annotation scene. */
+	/** @brief Transient pointer data shared by a host and the annotation scene.
+	 */
 	struct PointerInput {
-		bool enabled = false; ///< Queue clicks only while the scene is active.
-		bool leftPressed = false; ///< Tracks a complete mouse click.
-		bool rightPressed = false; ///< Camera dragging must not create markers.
-		bool handButtonPressed = false; ///< Complete right-controller A click.
-		std::array<bool, 2> triggerPressed {}; ///< Controller trigger hysteresis.
-		std::array<float, 2> pressPosition {}; ///< Excludes mouse drags.
-		std::vector<Ray> releases; ///< World-space selection rays, consumed next frame.
+		bool enabled =
+			false;	  ///< Queue clicks only while the scene is active.
+		bool leftPressed = false;	 ///< Tracks a complete mouse click.
+		bool rightPressed =
+			false;	  ///< Camera dragging must not create markers.
+		bool handButtonPressed =
+			false;	  ///< Complete right-controller A click.
+		std::array<bool, 2>
+			triggerPressed {};	  ///< Controller trigger hysteresis.
+		std::array<float, 2> pressPosition {};	  ///< Excludes mouse drags.
+		std::vector<Ray>
+			releases;	 ///< World-space selection rays, consumed next frame.
 	};
 
 	/**
-	 * @brief Copy a click/trigger release into plain ray data without consuming the event.
+	 * @brief Copy a click/trigger release into plain ray data without consuming
+	 * the event.
 	 * @param input The active scene's input queue.
 	 * @param event The host event, still delivered to guillaume afterward.
 	 * @param view The view used to render the clicked image.
 	 */
 	void capturePointer(PointerInput &input,
-		const std::shared_ptr<utility::event::Event> &event,
-		const utility::graphic::ViewF &view);
-}
+						const std::shared_ptr<utility::event::Event> &event,
+						const utility::graphic::ViewF &view);
+}	 // namespace app::building

@@ -48,7 +48,8 @@ namespace app::building
 		Vec3 c;
 	};
 
-	/** @brief The closest surface hit, with its normal facing the ray origin. */
+	/** @brief The closest surface hit, with its normal facing the ray origin.
+	 */
 	struct SurfaceHit {
 		Vec3 point;
 		Vec3 normal;
@@ -64,65 +65,82 @@ namespace app::building
 		AnnotationKind kind;
 		Vec3 point;
 		Vec3 normal;
-		float radius; ///< Risk radius in model units; zero for an access.
+		float radius;	 ///< Risk radius in model units; zero for an access.
 		std::string name;
 	};
 
-	/** @brief A route step: a stable annotation reference, or a surface waypoint. */
+	/** @brief A route step: a stable annotation reference, or a surface
+	 * waypoint. */
 	struct RoutePoint {
-		std::uint64_t annotationId = 0; ///< Nonzero references an access or risk.
-		Vec3 point {}; ///< Original coordinates, used only for a free waypoint.
-		Vec3 normal { 0, 0, 1 }; ///< Unit surface normal for a free waypoint.
+		std::uint64_t annotationId =
+			0;			  ///< Nonzero references an access or risk.
+		Vec3 point {};	  ///< Original coordinates, used only for a free
+						  ///< waypoint.
+		Vec3 normal { 0, 0,
+					  1 };	  ///< Unit surface normal for a free waypoint.
 	};
 
 	/** @brief A plan belonging to one geometry fingerprint. */
 	struct InterventionPlan {
 		std::uint64_t nextId = 1;
 		std::vector<Annotation> annotations;
-		std::vector<RoutePoint> route; ///< Ordered manual route, at most 128 steps.
+		std::vector<RoutePoint>
+			route;	  ///< Ordered manual route, at most 128 steps.
 	};
 
-	/** @brief Pick the closest forward triangle; return no hit for a miss/invalid ray. */
-	std::optional<SurfaceHit> intersectTriangles(const Ray &ray,
-		std::span<const Triangle> triangles);
+	/** @brief Pick the closest forward triangle; return no hit for a
+	 * miss/invalid ray. */
+	std::optional<SurfaceHit>
+		intersectTriangles(const Ray &ray, std::span<const Triangle> triangles);
 
-	/** @brief Fingerprint finite geometry deterministically, independently of textures. */
+	/** @brief Fingerprint finite geometry deterministically, independently of
+	 * textures. */
 	std::string modelFingerprint(std::span<const Triangle> triangles);
 
-	/** @brief Add a validated annotation, up to 128 per plan; return its stable ID. */
+	/** @brief Add a validated annotation, up to 128 per plan; return its stable
+	 * ID. */
 	std::uint64_t addAnnotation(InterventionPlan &plan, AnnotationKind kind,
-		const SurfaceHit &hit, float radius, const std::string &name);
+								const SurfaceHit &hit, float radius,
+								const std::string &name);
 
-	/** @brief Rename an annotation with a nonblank label of at most 120 bytes. */
+	/** @brief Rename an annotation with a nonblank label of at most 120 bytes.
+	 */
 	bool renameAnnotation(InterventionPlan &plan, std::uint64_t id,
-		const std::string &name);
+						  const std::string &name);
 
 	/** @brief Resize a risk to 1-25 percent of the model diagonal. */
-	bool resizeRisk(InterventionPlan &plan, std::uint64_t id,
-		float radius, float modelDiagonal);
+	bool resizeRisk(InterventionPlan &plan, std::uint64_t id, float radius,
+					float modelDiagonal);
 
-	/** @brief Remove one annotation; stable IDs of other annotations are retained. */
+	/** @brief Remove one annotation; stable IDs of other annotations are
+	 * retained. */
 	bool eraseAnnotation(InterventionPlan &plan, std::uint64_t id);
 
-	/** @brief Append an existing marker; an empty route must start at an access. */
+	/** @brief Append an existing marker; an empty route must start at an
+	 * access. */
 	bool appendRouteAnnotation(InterventionPlan &plan, std::uint64_t id);
 
 	/** @brief Append a free surface waypoint after the starting access. */
 	bool appendRouteSurface(InterventionPlan &plan, const SurfaceHit &hit);
 
-	/** @brief Remove only the final route step; return false for an empty route. */
+	/** @brief Remove only the final route step; return false for an empty
+	 * route. */
 	bool undoRoute(InterventionPlan &plan);
 
-	/** @brief Remove the route without changing any access or risk annotations. */
+	/** @brief Remove the route without changing any access or risk annotations.
+	 */
 	bool clearRoute(InterventionPlan &plan);
 
-	/** @brief Resolve a route step to its current original-model surface anchor. */
+	/** @brief Resolve a route step to its current original-model surface
+	 * anchor. */
 	std::optional<SurfaceHit> resolveRoutePoint(const InterventionPlan &plan,
-		std::size_t index);
+												std::size_t index);
 
-	/** @brief Serialize a versioned plan with round-trip-safe coordinates and labels. */
+	/** @brief Serialize a versioned plan with round-trip-safe coordinates and
+	 * labels. */
 	std::string serializePlan(const InterventionPlan &plan);
 
-	/** @brief Parse a complete bounded plan; reject malformed data without partial results. */
+	/** @brief Parse a complete bounded plan; reject malformed data without
+	 * partial results. */
 	InterventionPlan parsePlan(std::string_view data);
-}
+}	 // namespace app::building
