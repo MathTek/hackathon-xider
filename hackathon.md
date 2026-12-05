@@ -69,11 +69,13 @@ GETTING_STARTED_PAGE=12 ./getting_started
 `GETTING_STARTED_PAGE=12` ouvre directement la pièce. Pour un lancement qui
 s’arrête automatiquement, ajouter `GETTING_STARTED_MAX_FRAMES=120`.
 
-La compilation, les tests CTest et un lancement graphique de 120 images sont
-vérifiés sur le bureau. La compilation en mode
-`APP_DEV_MODE=ON` passe aussi. Le build Android et le clic sur « Retour »
-n’ont pas été vérifiés. Le script de formatage C++ du dépôt a été exécuté
-avec `clang-format` 21.1.8.
+La compilation stricte (`APP_DEV_MODE=ON`), les 15 tests CTest et un lancement
+graphique de 120 images passent sur le bureau. Les écrans de fichiers et de
+guidage ont été inspectés dans une prévisualisation isolée ; les transitions
+sont couvertes par les tests de scène. Le build Android et le contenu de l’APK
+ont été vérifiés par la CI ; aucun casque n’est connecté pour valider son
+exécution réelle. Le script de formatage a été exécuté avec `clang-format`
+21.1.8.
 
 ## Ancien scan LiDAR
 

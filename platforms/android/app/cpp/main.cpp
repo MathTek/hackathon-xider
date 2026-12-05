@@ -93,6 +93,8 @@ namespace
 		 * session/instance. */
 		~AnnotationEngine() override
 		{
+			// Workaround for https://github.com/etib-corp/evan/issues/85:
+			// release passthrough before the base destroys its XR session.
 			try {
 				if (_platform)
 					(void)_platform->setAREnabled(false);

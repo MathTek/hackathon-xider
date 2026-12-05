@@ -63,6 +63,8 @@ namespace app::scenes
 		}
 		std::array<std::string, 5> instructionLines(const std::string &value)
 		{
+			// Pinned utility lays out one baseline per Text; use distinct
+			// entities instead of embedding newlines in the rendered content.
 			std::array<std::string, 5> result;
 			if (value.empty())
 				return { "Aucune consigne", "", "", "", "" };

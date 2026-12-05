@@ -28,7 +28,7 @@ Each feature gets a separate English Conventional Commit and one shared MR.
   device test limits. Verify Android through CI when local tools are absent.
 - [x] Fix formatter exclusions, cover traversal, verify strict desktop build,
   full tests, 120-frame runs, and the branch's CI; commit quality changes.
-- [ ] Independent review; fix findings; push branch and open MR against main.
+- [x] Independent review; fix findings; push branch and open MR #3 against main.
 
 ## Evidence and rulings
 
@@ -72,3 +72,17 @@ uses the public platform's actual result and the renderer's public transparency
 setter; the derived engine stops passthrough before base teardown. Independent
 source review accepted this integration. Quest hardware validation and metric
 registration/persistent anchors remain unavailable, explicitly not claimed.
+
+Native visual validation found that the pinned text renderer does not lay out
+newlines. The HUD now renders up to five separate UTF-8 lines, with matching
+control geometry and an expanded camera fit. A maximum-size instruction test
+failed before the fix and passed afterward; native preview confirms all lines
+and four controls are visible. The file card follows intrinsic field width so
+long values retain their contrasting background. Text inputs still use the
+library's intrinsic single-line sizing; exceptionally long values can require
+more viewport space.
+
+CI run 47527639291 compiled and packaged Android successfully, verified its APK
+contents, and passed Linux/macOS tests. Its strict Windows build found a mixed
+float/double copysign return warning; returning the signed float limit directly
+avoids narrowing. The final head must pass the rerun before the MR is ready.
