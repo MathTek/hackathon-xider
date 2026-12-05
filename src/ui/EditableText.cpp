@@ -87,7 +87,8 @@ namespace app::ui
 			}
 			return true;
 		}
-		float advance(std::string_view glyph, const MeasureGlyph &measure)
+		float measuredAdvance(std::string_view glyph,
+							  const MeasureGlyph &measure)
 		{
 			const float width = measure(glyph);
 			return std::isfinite(width) ? std::max(0.0f, width) : 0;
@@ -170,7 +171,7 @@ namespace app::ui
 	{
 		TextWindow result;
 		result.begin = result.end = _cursor;
-		const float cursorWidth	  = caret ? advance("|", measure) : 0;
+		const float cursorWidth	  = caret ? measuredAdvance("|", measure) : 0;
 		if (!std::isfinite(width) || width < cursorWidth) {
 			result.before = _cursor > 0;
 			result.after  = _cursor < _text.size();
@@ -183,7 +184,7 @@ namespace app::ui
 		const std::size_t leftLimit = _cursor == _text.size() ? 256 : 128;
 		while (result.begin && glyphs < leftLimit) {
 			const auto at	 = previous(_text, result.begin);
-			const float size = advance(
+			const float size = measuredAdvance(
 				std::string_view(_text).substr(at, result.begin - at), measure);
 			if (used + size > leftBudget)
 				break;
@@ -193,7 +194,7 @@ namespace app::ui
 		}
 		while (result.end < _text.size() && glyphs < 256) {
 			const auto end	 = next(_text, result.end);
-			const float size = advance(
+			const float size = measuredAdvance(
 				std::string_view(_text).substr(result.end, end - result.end),
 				measure);
 			if (used + size > budget)
@@ -204,7 +205,7 @@ namespace app::ui
 		}
 		while (result.begin && glyphs < 256) {
 			const auto at	 = previous(_text, result.begin);
-			const float size = advance(
+			const float size = measuredAdvance(
 				std::string_view(_text).substr(at, result.begin - at), measure);
 			if (used + size > budget)
 				break;
@@ -246,7 +247,7 @@ namespace app::ui
 			std::size_t glyphs = 0;
 			while (at < clean.size() && glyphs < 256) {
 				const auto end	 = next(clean, at);
-				const float size = advance(
+				const float size = measuredAdvance(
 					std::string_view(clean).substr(at, end - at), measure);
 				if (used + size > width)
 					break;
@@ -266,16 +267,16 @@ namespace app::ui
 				at = space + 1;
 			std::string line = clean.substr(begin, at - begin);
 			if (at < clean.size() && result.size() + 1 == maximumLines) {
-				float room		= width - advance("…", measure);
+				float room		= width - measuredAdvance("…", measure);
 				float size		= 0;
 				std::size_t end = 0;
 				while (end < line.size()) {
 					const auto following = next(line, end);
 					const auto glyph =
 						std::string_view(line).substr(end, following - end);
-					if (size + advance(glyph, measure) > room)
+					if (size + measuredAdvance(glyph, measure) > room)
 						break;
-					size += advance(glyph, measure);
+					size += measuredAdvance(glyph, measure);
 					end = following;
 				}
 				line.resize(end);

@@ -53,3 +53,8 @@ Native AZERTY input exposed a second shortcut issue: the printed A arrives as
 physical GLFW Q. Desktop editing now resolves the current key name before
 handling command shortcuts. A French Q-to-A regression failed before the fix;
 plain-key and AltGr mappings remain untouched. Independent recheck passed.
+
+Linux GCC CI exposed unqualified `advance` calls with string literals selecting
+`std::advance` through the std::function argument's associated namespace. The
+private glyph-width helper is now named `measuredAdvance`, removing that overload
+collision. Existing cursor-window and wrapped-preview tests exercise both calls.
