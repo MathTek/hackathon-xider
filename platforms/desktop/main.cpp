@@ -85,6 +85,25 @@
 
 namespace
 {
+	/** @brief Host engine that also queues annotation selection rays. */
+	class AnnotationEngine final: public evan::Engine
+	{
+		public:
+		using evan::Engine::Engine;
+
+		/** @brief Preserve guillaume's dispatcher while observing pointer
+		 * events. */
+		void relayAnnotationInput(app::Context &context)
+		{
+			const auto dispatch = getEventCallback();
+			setEventCallback([this, &context, dispatch](auto &event) {
+				app::building::capturePointer(context.pointer, event,
+											  getView());
+				if (dispatch)
+					dispatch(event);
+			});
+		}
+	};
 	/// Python module holding the hooks: scripts/app.py.
 	constexpr std::string_view scriptModule = "app";
 
@@ -327,7 +346,7 @@ namespace
 
 		utility::DefaultSystemIO systemIo;
 		auto resources = std::make_shared<utility::RessourceProvider>(systemIo);
-		auto engine	   = std::make_unique<evan::Engine>(
+		auto engine	   = std::make_unique<AnnotationEngine>(
 			   resources, makePlatform(services.settings),
 			   makeRenderSettings(services.settings));
 
@@ -342,6 +361,7 @@ namespace
 
 		// The scenes are listed in src/Application.hpp.
 		app::Application application(resources, std::move(engine));
+		evanEngine->relayAnnotationInput(context);
 
 		// A session whose start hook failed does not enter its loop.
 		const mais::CallReport started = runtime.callOptional(
@@ -371,7 +391,7 @@ namespace
 				reportScriptError("on_update", updated.error);
 			}
 			evanEngine->setShouldCaptureViewportInput(
-				services.settings.cameraControls);
+				services.settings.cameraControls && context.cameraInputEnabled);
 			app::presentStatus(context);
 
 			// One guillaume frame: events, layout, render, present.

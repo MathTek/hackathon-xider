@@ -27,6 +27,41 @@ appliquée. Le bouton **Réinitialiser** retrouve cette orientation pour la piè
 Un échec de chargement conserve le modèle précédent. La scène conserve son
 conteneur transparent ; le panneau des outils a sa propre surface lisible.
 
+## Préparer le plan d’intervention
+
+Le panneau **Repères d’intervention** permet de préparer le bâtiment affiché :
+
+1. Choisir **Accès** (vert) ou **Risque** (rouge), puis cliquer une surface du
+   bâtiment avec le bouton gauche. Chaque outil place un seul repère ; le
+   sélectionner à nouveau pour en ajouter un autre. **Annuler** quitte l’outil.
+2. Cliquer près du repère ou utiliser **Préc. / Suiv.** pour le sélectionner.
+   Son numéro apparaît sur la maquette et le panneau indique sa position dans
+   la liste.
+3. Modifier **Nom du repère**, puis choisir **Appliquer le nom**. Le nom doit
+   contenir du texte et tenir dans 120 octets UTF-8.
+4. Pour une zone à risque, utiliser **Rayon - / Rayon +**. Le rayon est borné
+   entre 1 et 25 % de la diagonale du modèle. La valeur est proportionnelle à
+   la maquette, sans unité métrique. **Supprimer** retire le repère sélectionné.
+
+Le clic droit maintenu tourne la caméra ; ZQSD permet de se déplacer. Sur Mac,
+un clic à deux doigts maintenu sur le trackpad sert de clic droit. Les commandes
+caméra sont suspendues pendant la saisie du nom et rétablies en quittant le champ.
+Les boutons de rotation et de zoom conservent les repères sur le bâtiment.
+
+Chaque modification appliquée est enregistrée automatiquement dans le stockage
+local de l’application. **Enregistrer** permet de réessayer après une erreur.
+Un échec de sauvegarde conserve les modifications en mémoire et bloque le retour
+à l’accueil ainsi que le changement de modèle ; ne pas fermer l’application avant
+une sauvegarde réussie. Si le stockage local est indisponible, le panneau indique
+que le plan est conservé seulement pour la session.
+
+Le plan est associé à une empreinte de la géométrie : l’exemple et un scan différent
+ont des plans distincts, et changer seulement la texture conserve les repères.
+Une modification des triangles peut créer une nouvelle empreinte. Un plan enregistré
+illisible reste intact et désactive l’édition de ce modèle. Jusqu’à 128 repères
+peuvent être ajoutés par plan. Un clic hors du modèle ne place rien ; la surface
+la plus proche est choisie, même si d’autres faces sont derrière.
+
 ## Préparer le scan du collègue
 
 Demander un export **OBJ avec faces triangulées**, orienté avec **Y vers le haut**.
@@ -80,6 +115,8 @@ adb shell am start -n com.etib.getting_started/android.app.NativeActivity
 
 Dans l'accueil, choisir **Explorer le bâtiment**. Le modèle et l'atlas sont
 embarqués dans l'APK ; aucun chemin du poste de développement n'est utilisé.
+Le placement utilise le rayon de visée au relâchement du bouton **A** de la
+manette droite, après avoir sélectionné un outil. Le fonctionnement sur casque physique reste à valider.
 Voir `platforms/android/README.md` pour les prérequis Android.
 
 ## Limites de cette étape
@@ -88,6 +125,8 @@ Voir `platforms/android/README.md` pour les prérequis Android.
   métrique ni calage sur le bâtiment physique.
 - Le casque conserve le mode VR du starter. Le passthrough, les ancrages AR
   et l’enchaînement des étapes d’intervention restent les étapes suivantes.
+- Les zones sont des cercles orientés selon la surface à leur centre ; elles
+  ne se déforment pas pour épouser les angles ou les courbes du scan.
 - Simplifier les scans lourds et mesurer les performances sur l'appareil cible.
   Le rendu de Mesh de guillaume transforme les sommets sur le CPU à chaque
   image ; cette vue ne garantit pas les performances d'un scan de grande taille.
@@ -98,7 +137,9 @@ Voir `platforms/android/README.md` pour les prérequis Android.
 
 `ctest --preset default` couvre les scripts existants, les limites de la vue et
 l'importeur (géométrie invalide, indices, atlas et remplacement protégé), ainsi
-que la suppression des anciennes ressources lors de la reconstruction.
+que la suppression des anciennes ressources lors de la reconstruction. Les tests
+couvrent aussi les intersections 3D, les plans invalides, les conversions de clics,
+les commandes d’édition et la conservation des données après un échec de sauvegarde.
 Le test graphique manuel reste distinct :
 
 ```sh

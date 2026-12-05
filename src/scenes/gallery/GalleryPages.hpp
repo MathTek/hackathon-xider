@@ -67,6 +67,11 @@
  * can still be checked.
  */
 
+namespace app::scenes
+{
+	class BuildingAnnotations;
+}
+
 namespace app::scenes::gallery
 {
 	/// The widgets of a row or of a page.
@@ -264,7 +269,7 @@ namespace app::scenes::gallery
 	class HackathonPage: public guillaume::Scene
 	{
 		public:
-		/** @brief Construct the shared building viewer. */
+		/** @brief Keep the shared scene storage for the intervention plan. */
 		HackathonPage(std::shared_ptr<utility::RessourceProvider> resources,
 					  guillaume::LocalStorage &storage,
 					  guillaume::SessionStorage &session);
@@ -285,6 +290,9 @@ namespace app::scenes::gallery
 		 */
 		void presentBuilding(void);
 
+		guillaume::LocalStorage &_storage;	  ///< Model-keyed plan storage.
+		std::unique_ptr<BuildingAnnotations>
+			_annotations;	 ///< Annotation tools.
 		std::shared_ptr<guillaume::entities::View> _page;	 ///< Root row.
 		std::shared_ptr<guillaume::entities::View>
 			_viewer;	///< Viewer column.

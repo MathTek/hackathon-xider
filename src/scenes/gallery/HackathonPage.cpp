@@ -40,6 +40,7 @@
 #include <utility/graphic/orientation.hpp>
 
 #include "AppContext.hpp"
+#include "scenes/BuildingAnnotations.hpp"
 
 namespace app::scenes::gallery
 {
@@ -51,6 +52,7 @@ namespace app::scenes::gallery
 		std::shared_ptr<utility::RessourceProvider> resources,
 		guillaume::LocalStorage &storage, guillaume::SessionStorage &session)
 		: guillaume::Scene(std::move(resources), storage, session)
+		, _storage(storage)
 	{
 	}
 
@@ -68,7 +70,7 @@ namespace app::scenes::gallery
 			pageBuilder.makeDefaultView(nullptr, utility::graphic::PoseF(), {});
 		_page->setAxis(entities::View::Axis::Horizontal)
 			.setCrossAxisAlignment(entities::View::CrossAxisAlignment::Start)
-			.setFixedWidth(444.0f)
+			.setFixedWidth(760.0f)
 			.setPadding(12.0f)
 			.setSpacing(12.0f)
 			.setBorderRadius(24.0f);
@@ -144,7 +146,8 @@ namespace app::scenes::gallery
 		auto home = sourceButtons.makeButton(
 			sourceRow, "Accueil",
 			[this]() {
-				goToScene<HomeScene>();
+				if (_annotations->canSwitchModel())
+					goToScene<HomeScene>();
 			},
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
@@ -209,7 +212,13 @@ namespace app::scenes::gallery
 		_viewer->setEntities({ title, subtitle, sourceRow, _status, _viewport,
 							   _readout, rotationRow, zoomRow });
 
-		_page->setEntities({ _viewer });
+		_annotations =
+			std::make_unique<BuildingAnnotations>(*this, _storage, _viewport);
+		auto tools = _annotations->buildPanel(_page);
+		_page->setEntities({ _viewer, tools });
+		context().pointer			 = {};
+		context().pointer.enabled	 = true;
+		context().cameraInputEnabled = true;
 
 		// The scan is optional. A missing/broken scan must never leave a blank
 		// view.
@@ -227,6 +236,8 @@ namespace app::scenes::gallery
 
 	bool HackathonPage::loadBuilding(BuildingSource source)
 	{
+		if (_annotations && !_annotations->canSwitchModel())
+			return false;
 		const bool scan			   = source == BuildingSource::Scan;
 		const bool room			   = source == BuildingSource::Room;
 		const std::string meshPath = scan ? "building/scan.obj"
@@ -254,6 +265,10 @@ namespace app::scenes::gallery
 								   size.getDepth());
 			if (!resources->loadImageMaterial(texturePath)) {
 				texturePath.clear();
+			}
+			if (_annotations && !_annotations->setModel(*loaded)) {
+				throw std::runtime_error(
+					"Invalid model for surface annotations");
 			}
 			_width		 = size.getWidth();
 			_height		 = size.getHeight();
@@ -332,6 +347,16 @@ namespace app::scenes::gallery
 			.getComponent<guillaume::components::Bound>(_model->getIdentifier())
 			.setWidth(_width * scale)
 			.setHeight(_height * scale);
+		// MeshRender centers the model with this page-space bound offset.
+		const float depthOffset = _depth * scale / 2.0f + 1.0f;
+		const auto position		= pose.getPosition();
+		const utility::graphic::PositionF center(
+			position[0] + _width * scale / 2.0f - forward[0] * depthOffset,
+			position[1] - _height * scale / 2.0f - forward[1] * depthOffset,
+			position[2] - forward[2] * depthOffset);
+		_annotations->present(
+			utility::graphic::PoseF(center, pose.getOrientation()), scale,
+			pagePose.getOrientation());
 		_readout->setContent(
 			"Rotation " + std::to_string(static_cast<int>(_view.yawDegrees))
 			+ " | Inclinaison "
@@ -341,9 +366,11 @@ namespace app::scenes::gallery
 
 	void HackathonPage::onExit(void)
 	{
-		context().presentScene = nullptr;
-
+		context().presentScene		 = nullptr;
+		context().pointer			 = {};
+		context().cameraInputEnabled = true;
 		getEntityRegistry().clearEntities();
+		_annotations.reset();
 		_model.reset();
 		_viewport.reset();
 		_status.reset();

@@ -26,6 +26,7 @@
 #include <string>
 
 #include "scripting/Services.hpp"
+#include "building/PointerInput.hpp"
 
 /**
  * @file
@@ -57,6 +58,11 @@ namespace app
 		/// Optional scene presentation, called before the UI frame on both
 		/// hosts.
 		std::function<void(void)> presentScene;
+
+		/// Plain pointer rays queued by either host for the annotation scene.
+		building::PointerInput pointer;
+		/// Disabled while an annotation name field has keyboard focus.
+		bool cameraInputEnabled = true;
 	};
 
 	/**

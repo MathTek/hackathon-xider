@@ -39,6 +39,19 @@ add_test(NAME building.assets
         ${CMAKE_COMMAND}
 )
 
+# Surface plan geometry, input conversion and shared-scene interactions.
+add_executable(${APP_NAME}_annotations_test AnnotationsTest.cpp
+    ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
+target_include_directories(${APP_NAME}_annotations_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME building.annotations COMMAND ${APP_NAME}_annotations_test)
+add_executable(${APP_NAME}_pointer_input_test PointerInputTest.cpp)
+target_link_libraries(${APP_NAME}_pointer_input_test PRIVATE ${APP_NAME}_core)
+add_test(NAME building.pointer COMMAND ${APP_NAME}_pointer_input_test)
+add_executable(${APP_NAME}_annotation_scene_test AnnotationSceneTest.cpp)
+target_link_libraries(${APP_NAME}_annotation_scene_test PRIVATE ${APP_NAME}_core)
+add_test(NAME building.annotation_scene COMMAND ${APP_NAME}_annotation_scene_test
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:${APP_NAME}>)
+
 # The tour of the mais runtime (platforms/desktop/ScriptingTour.cpp with
 # scripts/features.py): one check per feature, without a window. It runs the
 # application itself, from its runtime directory, where the scripts are

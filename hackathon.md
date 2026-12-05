@@ -38,6 +38,9 @@ prioritaire ; sans import, la pièce complète de `assets/room/` est affichée.
 Les boutons « Exemple », « Pièce scannée » et « Scan OBJ » changent le modèle.
 Rotation, inclinaison, zoom et réinitialisation permettent d’examiner la maquette.
 
+Le panneau place des accès et des zones à risque circulaires sur les surfaces,
+avec un nom et un rayon réglable. Les modifications sont sauvegardées localement par géométrie.
+
 Les deux hôtes utilisent la même scène dans `src/Application.hpp`. Les ressources
 sont copiées à côté de l’exécutable pendant la compilation. Le guide
 [`docs/building-viewer.md`](docs/building-viewer.md) explique l’import, les commandes
