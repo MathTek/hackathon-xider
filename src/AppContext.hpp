@@ -24,6 +24,8 @@
 
 #include <functional>
 #include <string>
+#include <optional>
+#include "building/ViewState.hpp"
 
 #include "scripting/Services.hpp"
 #include "building/PointerInput.hpp"
@@ -40,9 +42,21 @@
 
 namespace app
 {
-	/**
-	 * @brief What the host loop and the scenes exchange.
+	/** @brief Portable-plan exchange between the viewer, plan scene and host.
 	 */
+	struct PlanExchange {
+		std::string
+			directory;			 ///< Writable default set by the platform host.
+		std::string geometry;	 ///< Exact model fingerprint.
+		float diagonal = 1;		 ///< Model-unit risk bounds.
+		std::string document;	 ///< Snapshot taken before leaving the viewer.
+		std::string
+			pendingImport;	  ///< Validated replacement, applied on return.
+		std::optional<int> source;	  ///< Model to reopen after the plan scene.
+		std::optional<building::ViewState>
+			view;	 ///< Preserve inspection transforms.
+	};
+	/** @brief What the host loop and the scenes exchange. */
 	struct Context {
 		/// Settings, per-frame values and requests. Exposed to the Python
 		/// scripts on platforms where scripting is enabled.
@@ -67,6 +81,7 @@ namespace app
 		/// Guided camera state and plain view requests consumed by the desktop
 		/// host.
 		building::CameraTour cameraTour;
+		PlanExchange planExchange;	  ///< Plain file and navigation state.
 	};
 
 	/**

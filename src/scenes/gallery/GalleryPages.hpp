@@ -283,6 +283,8 @@ namespace app::scenes::gallery
 
 		private:
 		enum class BuildingSource { Example, Room, Scan };
+		BuildingSource _source =
+			BuildingSource::Example;	///< Current portable-plan model.
 		/** @brief Load a packaged model; a failure preserves the current view.
 		 */
 		bool loadBuilding(BuildingSource source);

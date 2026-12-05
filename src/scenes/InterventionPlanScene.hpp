@@ -1,0 +1,61 @@
+/*
+ Copyright (c) 2026 ETIB Corporation
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ */
+
+#pragma once
+#include <filesystem>
+#include <guillaume/scene.hpp>
+#include <guillaume/entities/view.hpp>
+#include <guillaume/entities/text.hpp>
+#include <guillaume/entities/text_field.hpp>
+#include <guillaume/entities/dialog.hpp>
+namespace app::scenes
+{
+	/** @brief Export and validate a replacement plan before returning to its
+	 * model. */
+	class InterventionPlanScene: public guillaume::Scene
+	{
+		public:
+		using guillaume::Scene::Scene;
+		/** @brief Clear scene-owned widgets and input state. */
+		~InterventionPlanScene() override;
+		/** @brief Build the file workflow for the viewer's plan snapshot. */
+		void onEnter() override;
+		/** @brief Release widgets without discarding a confirmed pending
+		 * import. */
+		void onExit() override;
+
+		private:
+		void exportPlan(bool replace);
+		void importPlan();
+		void confirm();
+		std::shared_ptr<guillaume::entities::View> _page;	 ///< Root column.
+		std::shared_ptr<guillaume::entities::TextField>
+			_path;	  ///< User-chosen file.
+		std::shared_ptr<guillaume::entities::Text>
+			_status;	///< Local result.
+		std::shared_ptr<guillaume::entities::Dialog>
+			_confirmation;		   ///< Explicit replacement.
+		std::string _candidate;	   ///< Validated preview, no writes yet.
+		std::filesystem::path
+			_exportPath;	///< Freeze the confirmed export target.
+	};
+}	 // namespace app::scenes

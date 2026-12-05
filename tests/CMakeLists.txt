@@ -93,3 +93,14 @@ if(APP_ENABLE_GPU_TESTS)
         TIMEOUT 120
     )
 endif()
+
+add_executable(${APP_NAME}_plan_archive_test PlanArchiveTest.cpp
+    ${CMAKE_SOURCE_DIR}/src/building/PlanArchive.cpp
+    ${CMAKE_SOURCE_DIR}/src/building/Annotations.cpp)
+target_include_directories(${APP_NAME}_plan_archive_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME building.plan_archive COMMAND ${APP_NAME}_plan_archive_test)
+
+add_executable(${APP_NAME}_plan_files_scene_test PlanFilesSceneTest.cpp)
+target_link_libraries(${APP_NAME}_plan_files_scene_test PRIVATE ${APP_NAME}_core)
+add_test(NAME building.plan_files_scene COMMAND ${APP_NAME}_plan_files_scene_test
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:${APP_NAME}>)

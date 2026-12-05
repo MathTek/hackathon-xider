@@ -1,0 +1,118 @@
+/*
+ Copyright (c) 2026 ETIB Corporation
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ */
+
+#include <chrono>
+#include <iostream>
+#include <stdexcept>
+#include <guillaume/components/button.hpp>
+#include <guillaume/entities/text_field.hpp>
+#include <utility/system_io/default_system_io.hpp>
+#include "AppContext.hpp"
+#include "building/PlanArchive.hpp"
+#include "scenes/InterventionPlanScene.hpp"
+using namespace app::building;
+void require(bool ok, const char *message)
+{
+	if (!ok)
+		throw std::runtime_error(message);
+}
+void press(guillaume::Scene &scene, const std::string &name)
+{
+	for (const auto &entity: scene.getEntitiesBreadthFirst()) {
+		auto &registry = scene.getComponentRegistry();
+		if (!registry.hasComponent<guillaume::components::Button>(
+				entity->getIdentifier()))
+			continue;
+		const auto &button =
+			registry.getComponent<guillaume::components::Button>(
+				entity->getIdentifier());
+		if (button.getLabelContent() == name) {
+			button.getOnClick()();
+			return;
+		}
+	}
+	throw std::runtime_error("Button not found: " + name);
+}
+int main()
+{
+	const auto root = std::filesystem::temp_directory_path()
+		/ ("xider-file-scene-"
+		   + std::to_string(
+			   std::chrono::steady_clock::now().time_since_epoch().count()));
+	try {
+		utility::DefaultSystemIO io;
+		auto resources = std::make_shared<utility::RessourceProvider>(io);
+		guillaume::LocalStorage storage(":memory:");
+		guillaume::SessionStorage session;
+		auto &exchange	   = app::context().planExchange;
+		exchange.directory = root.string();
+		exchange.geometry  = "geometry-v1-0123456789abcdef";
+		exchange.diagonal  = 10;
+		InterventionPlan plan;
+		addAnnotation(plan, AnnotationKind::Access,
+					  { { 0, 0, 0 }, { 0, 0, 1 }, 0 }, 0, "Entrée");
+		exchange.document = makePlanArchive(exchange.geometry, plan);
+		app::scenes::InterventionPlanScene page(resources, storage, session);
+		page.onEnter();
+		press(page, "Exporter");
+		const auto file = root / "intervention.xiderplan";
+		require(readPlanArchive(file) == exchange.document,
+				"export action must create the portable plan");
+		const auto original		 = exchange.document;
+		plan.annotations[0].name = "Nouvelle entrée";
+		const auto replacement	 = makePlanArchive(exchange.geometry, plan);
+		writePlanArchive(file, replacement, true);
+		press(page, "Exporter");
+		require(readPlanArchive(file) == replacement,
+				"export must wait for overwrite confirmation");
+		press(page, "Annuler");
+		require(readPlanArchive(file) == replacement,
+				"cancel export must keep the previous file");
+		press(page, "Importer");
+		require(exchange.pendingImport.empty(),
+				"import preview must not modify the current plan");
+		press(page, "Annuler");
+		require(exchange.pendingImport.empty(),
+				"cancel import must leave the plan untouched");
+		press(page, "Importer");
+		press(page, "Confirmer");
+		require(exchange.pendingImport == replacement
+					&& exchange.document == original,
+				"confirmed import must queue a validated replacement without "
+				"losing the source snapshot");
+		exchange.pendingImport.clear();
+		writePlanArchive(
+			file, makePlanArchive("geometry-v1-aaaaaaaaaaaaaaaa", plan), true);
+		press(page, "Importer");
+		require(exchange.pendingImport.empty(),
+				"a different building must never be imported");
+		page.onExit();
+		require(app::context().cameraInputEnabled,
+				"exit must release field input capture");
+		std::filesystem::remove_all(root);
+		std::cout << "all file scene checks passed\n";
+	} catch (const std::exception &error) {
+		std::filesystem::remove_all(root);
+		std::cerr << "FAILED: " << error.what() << '\n';
+		return 1;
+	}
+}

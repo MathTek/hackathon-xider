@@ -408,6 +408,14 @@ namespace
 	int runSession(mais::ScriptRuntime &runtime, app::Context &context,
 				   bool engineReport)
 	{
+		const char *profile = std::getenv("USERPROFILE");
+		const char *home	= std::getenv("HOME");
+		const auto directory =
+			std::filesystem::path(profile ? profile : (home ? home : "."));
+		const auto planDirectory =
+			(directory / "Documents" / "XIDER" / "plans").u8string();
+		context.planExchange.directory.assign(planDirectory.begin(),
+											  planDirectory.end());
 		app::scripting::Services &services = context.scripting;
 
 		utility::DefaultSystemIO systemIo;

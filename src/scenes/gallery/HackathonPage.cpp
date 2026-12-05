@@ -41,6 +41,7 @@
 
 #include "AppContext.hpp"
 #include "scenes/BuildingAnnotations.hpp"
+#include "scenes/InterventionPlanScene.hpp"
 
 namespace app::scenes::gallery
 {
@@ -274,7 +275,13 @@ namespace app::scenes::gallery
 
 		_annotations =
 			std::make_unique<BuildingAnnotations>(*this, _storage, _viewport);
-		auto tools = _annotations->buildPanel(_page);
+		auto tools = _annotations->buildPanel(_page, [this] {
+			if (!_annotations->prepareFileExchange())
+				return;
+			context().planExchange.source = static_cast<int>(_source);
+			context().planExchange.view	  = _view;
+			goToScene<app::scenes::InterventionPlanScene>();
+		});
 		_page->setEntities({ _viewer, tools });
 		context().pointer			 = {};
 		context().pointer.enabled	 = true;
@@ -282,7 +289,15 @@ namespace app::scenes::gallery
 
 		// The scan is optional. A missing/broken scan must never leave a blank
 		// view.
-		if (!loadBuilding(BuildingSource::Scan)
+		auto &exchange		= context().planExchange;
+		const bool restored = exchange.source && *exchange.source >= 0
+			&& *exchange.source <= 2
+			&& loadBuilding(static_cast<BuildingSource>(*exchange.source));
+		if (restored && exchange.view)
+			_view = *exchange.view;
+		exchange.source.reset();
+		exchange.view.reset();
+		if (!restored && !loadBuilding(BuildingSource::Scan)
 			&& !loadBuilding(BuildingSource::Room)) {
 			if (loadBuilding(BuildingSource::Example)) {
 				_status->setContent(
@@ -335,6 +350,7 @@ namespace app::scenes::gallery
 			_depth		 = size.getDepth();
 			_view		 = overview;
 			_initialView = overview;
+			_source		 = source;
 			_model->setMeshPath(meshPath).setTexturePath(texturePath);
 			_status->setContent(
 				scan	   ? (texturePath.empty() ? "Scan chargé - sans texture"

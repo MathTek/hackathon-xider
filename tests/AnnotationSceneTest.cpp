@@ -41,6 +41,7 @@
 #include "AppContext.hpp"
 #include "Frame.hpp"
 #include "building/Annotations.hpp"
+#include "building/PlanArchive.hpp"
 #include "scenes/gallery/GalleryPages.hpp"
 
 namespace
@@ -292,6 +293,32 @@ int main(void)
 			require(
 				movedStorage.getItem(key) == before,
 				"UI controls over a translated surface must not place markers");
+			if (control == "X -") {
+				press(moved, "Fichiers");
+				auto &exchange = app::context().planExchange;
+				require(!exchange.document.empty() && exchange.source == 0,
+						"opening file actions must preserve the chosen model");
+				auto imported = app::building::parsePlanArchive(
+					exchange.document, exchange.geometry, exchange.diagonal);
+				imported.annotations[0].name = "Entrée importée";
+				exchange.pendingImport =
+					app::building::makePlanArchive(exchange.geometry, imported);
+				moved.onExit();
+				moved.onEnter();
+				moved.placeEntitiesInFrontOfView(view);
+				app::presentStatus(app::context());
+				require(app::building::parsePlan(*movedStorage.getItem(key))
+								.annotations[0]
+								.name
+							== "Entrée importée",
+						"returning must apply and persist the confirmed import "
+						"to the matching model");
+				const auto returned = clickBuilding(moved, view, resources,
+													{ -2, 1.5f, 2 }, false);
+				require(returned.direction == ray.direction,
+						"returning from plan files must restore the displaced "
+						"overview");
+			}
 			moved.onExit();
 		}
 		Page page(resources, storage, session);
@@ -395,6 +422,9 @@ int main(void)
 		clickBuilding(page, view, resources);
 		press(page, "Pièce scannée");
 		press(page, "Effacer tracé");
+		press(page, "Fichiers");
+		require(!page.wantsToSwitch(),
+				"file exchange must remain blocked during camera guidance");
 		require(storage.getItem(key) == beforeTour,
 				"guided viewing must block plan edits and model changes");
 		clickHud(page, "Quitter");
@@ -486,6 +516,36 @@ int main(void)
 				"an unreadable plan must never be replaced with an empty plan");
 		unreadable.onExit();
 
+		{
+			FailingStorage importedStorage;
+			importedStorage.setItem(key, app::building::serializePlan({}));
+			app::building::InterventionPlan importedPlan;
+			app::building::addAnnotation(
+				importedPlan, app::building::AnnotationKind::Access,
+				{ { -2, 1.5f, 2 }, { 0, 0, 1 }, 0 }, 0, "Import à conserver");
+			auto &exchange		   = app::context().planExchange;
+			exchange.source		   = 0;
+			exchange.pendingImport = app::building::makePlanArchive(
+				key.substr(std::string("building.plan.v1.").size()),
+				importedPlan);
+			importedStorage.failWrites = true;
+			Page importedPage(resources, importedStorage, session);
+			importedPage.onEnter();
+			importedPage.placeEntitiesInFrontOfView(view);
+			app::presentStatus(app::context());
+			press(importedPage, "Accueil");
+			require(!importedPage.wantsToSwitch(),
+					"a failed imported-plan save must block navigation and "
+					"retain the replacement");
+			importedStorage.failWrites = false;
+			press(importedPage, "Enregistrer");
+			require(app::building::parsePlan(*importedStorage.getItem(key))
+							.annotations[0]
+							.name
+						== "Import à conserver",
+					"retry must preserve the unsaved imported plan");
+			importedPage.onExit();
+		}
 		// A failed write must retain edits and block navigation until retry
 		// works.
 		FailingStorage failing;

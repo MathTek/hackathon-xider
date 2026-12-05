@@ -333,6 +333,11 @@ namespace
 					mais::ScriptRuntime &runtime, app::Context &context,
 					bool scripted)
 	{
+		const char *dataPath = androidApp->activity->externalDataPath;
+		if (!dataPath)
+			dataPath = androidApp->activity->internalDataPath;
+		context.planExchange.directory =
+			std::string(dataPath ? dataPath : ".") + "/plans";
 		app::scripting::Services &services = context.scripting;
 
 		// Shaders, fonts and the application's assets are in the APK.

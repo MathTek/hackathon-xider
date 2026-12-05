@@ -98,6 +98,35 @@ parcours vide. Si un repère utilisé dans le tracé est supprimé, le parcours 
 également effacé et le panneau le signale, pour éviter de relier deux étapes à
 travers une étape supprimée. Les mêmes protections de sauvegarde s’appliquent.
 
+## Exporter et importer un plan
+
+**Fichiers** ouvre l'écran d'échange pour le bâtiment courant. Le champ indique
+le chemin du fichier `.xiderplan` ; il peut être remplacé par le chemin souhaité.
+Sur ordinateur, le dossier proposé est `Documents/XIDER/plans/`.
+
+- **Exporter** écrit les repères et le parcours, avec l'identité de la géométrie.
+  Un fichier existant demande confirmation avant remplacement.
+- **Importer** vérifie le document et affiche le nombre de repères et d'étapes.
+  **Confirmer** remplace le plan du bâtiment courant et revient au visualiseur ;
+  **Annuler** conserve le plan actuel. Un autre bâtiment ou un document invalide
+  est refusé. Les modèles et textures ne sont pas inclus dans le fichier.
+- **Retour au bâtiment** conserve le modèle choisi et sa position d'inspection.
+  Un échec de sauvegarde après import conserve le nouveau plan en mémoire et
+  bloque la navigation ; **Enregistrer** permet de réessayer.
+
+Sur Quest, le dossier proposé est le dossier externe de l'application, sous
+`Android/data/com.etib.getting_started/files/plans/`. Le même modèle doit être
+embarqué sur les deux appareils. Avec un casque connecté et autorisé :
+
+```sh
+adb push intervention.xiderplan /sdcard/Android/data/com.etib.getting_started/files/plans/intervention.xiderplan
+adb pull /sdcard/Android/data/com.etib.getting_started/files/plans/intervention.xiderplan
+```
+
+Créer ce dossier avec `adb shell mkdir -p` s'il n'existe pas encore. Le document
+est versionné et lisible comme texte ; ne pas le modifier à la main. Le partage
+copie le fichier, sans synchronisation automatique entre les appareils.
+
 ## Suivre le parcours avec la caméra
 
 Sur ordinateur, choisir **Terminer** après le tracé, puis **Suivre**. La caméra

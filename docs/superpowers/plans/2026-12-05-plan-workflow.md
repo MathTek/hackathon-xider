@@ -1,0 +1,45 @@
+# Intervention Plan Workflow Implementation Plan
+
+> Execute inline with executing-plans, then request one independent branch review.
+
+**Goal:** Prepare, exchange and review an intervention plan on desktop and Quest.
+**Architecture:** Shared bounded archive and plan state, UI scenes using guillaume,
+host-only runtime directories and optional evan AR integration.
+**Tech Stack:** C++20, Python standard library for verification, CMake/CTest.
+**Spec:** docs/superpowers/specs/2026-12-05-plan-workflow-design.md
+
+## Constraints and review focus
+
+Preserve old saved plans, exact model identity, current user data, and physical
+headset tracking. Failed/cancelled imports and exports must leave prior data
+available. Model switching and geometry editing stay blocked during guidance.
+Each feature gets a separate English Conventional Commit and one shared MR.
+
+- [x] Reproduce translated placement failure, add scene regressions, repair UI
+  precedence and geometry picking, run full tests/strict build; commit d24a618.
+- [x] PlanArchive.*: test round-trip, mismatch, invalid/truncated/oversized files,
+  existing-file protection and replacement; implement and register domain test.
+- [x] Add InterventionPlanScene: file path, export/import, confirmation, clear
+  feedback; restore model/view and apply validated pending import on return.
+  Test real scene callbacks and persistence failures, then commit file exchange.
+- [ ] Extend route steps with instructions/completion and backward-compatible
+  serialization. Test migration and guided validation; commit the feature.
+- [ ] Prepare optional Quest AR through pinned APIs and document calibration and
+  device test limits. Verify Android through CI when local tools are absent.
+- [ ] Fix formatter exclusions, cover traversal, verify strict desktop build,
+  full tests, 120-frame runs, and the branch's CI; commit quality changes.
+- [ ] Independent review; fix findings; push branch and open MR against main.
+
+## Evidence and rulings
+
+The new scene regression failed on the fixed-viewport guard and passed after
+switching to actual geometry picking. All 12 tests passed before the fix commit.
+No Quest is connected; the local machine has no Android SDK or JDK. Per the
+android-headset skill, dependency installation is left to the user's setup and
+Android compilation is delegated to the repository's existing CI job.
+
+Portable exchange evidence: domain and scene REDs were observed, then the 14-test
+suite passed. Integration coverage confirms restoring the displaced overview and
+persisting an imported plan; injected save failure retains the candidate and
+blocks navigation until a successful retry. Snapshot export from an unreadable
+local plan is disabled, but a validated replacement can repair it.

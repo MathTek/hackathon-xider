@@ -44,6 +44,7 @@
 #include <utility/graphic/ray.hpp>
 
 #include "AppContext.hpp"
+#include "building/PlanArchive.hpp"
 #include "scenes/RouteVisuals.hpp"
 #include "scenes/RouteCamera.hpp"
 
@@ -104,7 +105,8 @@ namespace app::scenes
 	BuildingAnnotations::~BuildingAnnotations() = default;
 
 	std::shared_ptr<entities::View> BuildingAnnotations::buildPanel(
-		const std::shared_ptr<entities::View> &parent)
+		const std::shared_ptr<entities::View> &parent,
+		std::function<void()> openFiles)
 	{
 		_routeCamera = std::make_unique<RouteCamera>(
 			_scene, parent, _plan,
@@ -134,8 +136,7 @@ namespace app::scenes
 			.setSpacing(8.0f);
 		entities::Text::Builder text(registry, *panel);
 		auto title = text.makeText(
-			panel, "Repères d'intervention",
-			guillaume::theme::TypeRole::TitleLarge,
+			panel, "Repères", guillaume::theme::TypeRole::TitleLarge,
 			guillaume::getActiveColor(SchemeColorRole::OnSurface));
 		_hint = text.makeText(
 			panel, "Choisis un outil de placement",
@@ -160,6 +161,9 @@ namespace app::scenes
 									  entities::Button::Shape::Round,
 									  entities::Button::Size::Small, false);
 		};
+		auto heading = row();
+		heading->setEntities(
+			{ title, button(heading, "Fichiers", std::move(openFiles)) });
 		auto tools = row();
 		tools->setEntities({ button(tools, "Accès",
 									[this] {
@@ -249,10 +253,25 @@ namespace app::scenes
 				  clearRoute();
 			  }) });
 		panel->setSpacing(6.0f);
-		panel->setEntities({ title, tools, _hint, selectionRow, _name, naming,
+		panel->setEntities({ heading, tools, _hint, selectionRow, _name, naming,
 							 sizing, actions, _saveStatus, _routeReadout,
 							 tracing, routeActions });
 		return panel;
+	}
+
+	bool BuildingAnnotations::prepareFileExchange(void)
+	{
+		if (!canSwitchModel())
+			return false;
+		auto &exchange = context().planExchange;
+		exchange.geometry =
+			_key.substr(std::string("building.plan.v1.").size());
+		exchange.diagonal = _diagonal;
+		exchange.document = _readOnly
+			? std::string {}
+			: building::makePlanArchive(exchange.geometry, _plan);
+		exchange.pendingImport.clear();
+		return true;
 	}
 
 	bool BuildingAnnotations::canSwitchModel(void)
@@ -348,6 +367,24 @@ namespace app::scenes
 			_message  = "Plan illisible : édition désactivée";
 			std::cerr << "[building] cannot read intervention plan: "
 					  << error.what() << '\n';
+		}
+		auto &exchange = context().planExchange;
+		if (!exchange.pendingImport.empty()) {
+			try {
+				auto imported = building::parsePlanArchive(
+					exchange.pendingImport,
+					_key.substr(std::string("building.plan.v1.").size()),
+					_diagonal);
+				_plan	  = std::move(imported);
+				_readOnly = false;
+				_dirty	  = true;
+				save();
+				if (!_dirty)
+					_message = "Plan importé et enregistré";
+			} catch (const std::exception &error) {
+				_message = error.what();
+			}
+			exchange.pendingImport.clear();
 		}
 		_selected =
 			_plan.annotations.empty() ? 0 : _plan.annotations.front().id;
