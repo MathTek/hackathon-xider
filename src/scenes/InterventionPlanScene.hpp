@@ -22,6 +22,7 @@
 
 #pragma once
 #include <filesystem>
+#include <optional>
 #include <guillaume/entities/button.hpp>
 #include "building/Annotations.hpp"
 #include <guillaume/scene.hpp>
@@ -56,14 +57,32 @@ namespace app::scenes
 		void completeStep();
 		void returnToViewer();
 		void present();
+		void buildBody();
+		void buildFiles();
+		void buildInstructions();
+		enum class Tab { Files, Instructions };
+		Tab _tab = Tab::Files;	  ///< Visible panel.
+		std::optional<Tab>
+			_requestedTab;	  ///< Deferred until outside UI callbacks.
+		std::shared_ptr<guillaume::entities::Text>
+			_title;	   ///< Current panel title.
+		std::shared_ptr<guillaume::entities::View>
+			_body;	  ///< Fixed-height content.
+		std::shared_ptr<guillaume::entities::Button>
+			_fileTab;	 ///< File tab action.
+		std::shared_ptr<guillaume::entities::Button>
+			_instructionTab;	///< Note tab action.
+		std::unique_ptr<ui::WrappedText>
+			_preview;	 ///< Full bounded note preview.
+
 		building::InterventionPlan
 			_draft;				  ///< Editable copy before returning.
 		std::size_t _step = 0;	  ///< Bounded selected route step.
 		bool _changed = false;	  ///< Applied edits need persistence on return.
 		bool _hasPlan = false;	  ///< Snapshot was parsed successfully.
-		std::shared_ptr<guillaume::entities::TextField>
+		std::unique_ptr<ui::BoundedTextField>
 			_instruction;	 ///< Step instruction.
-		std::shared_ptr<guillaume::entities::Text>
+		std::unique_ptr<ui::WrappedText>
 			_stepStatus;	///< Step and completion.
 		std::shared_ptr<guillaume::entities::Button>
 			_complete;	  ///< Explicit step validation.

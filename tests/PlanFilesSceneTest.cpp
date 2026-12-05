@@ -25,6 +25,9 @@
 #include <stdexcept>
 #include <guillaume/components/button.hpp>
 #include <guillaume/components/text_field.hpp>
+#include <guillaume/components/focus.hpp>
+#include <guillaume/components/transform.hpp>
+#include <guillaume/components/text.hpp>
 #include <guillaume/entities/text_field.hpp>
 #include <utility/system_io/default_system_io.hpp>
 #include <guillaume/theme.hpp>
@@ -82,6 +85,7 @@ int main()
 		exchange.document = makePlanArchive(exchange.geometry, plan);
 		app::scenes::InterventionPlanScene page(resources, storage, session);
 		page.onEnter();
+		std::shared_ptr<guillaume::entities::TextField> pathField;
 		for (const auto &entity: page.getEntitiesBreadthFirst()) {
 			const auto field =
 				std::dynamic_pointer_cast<guillaume::entities::TextField>(
@@ -93,6 +97,7 @@ int main()
 						.getPlaceholder()
 					!= "Fichier du plan (.xiderplan)")
 				continue;
+			pathField = field;
 			utility::graphic::Text rendered(
 				resources, {}, {}, field->getText(), 16,
 				guillaume::theme::fontPath(
@@ -102,8 +107,33 @@ int main()
 		}
 		auto &input				= app::context().textInput;
 		const auto completePath = input.path.text();
-		input.active			= app::ui::TextTarget::FilePath;
-		auto key = [&](utility::event::KeyboardEvent::KeyCode code) {
+		require(static_cast<bool>(pathField), "file field missing");
+		auto &focus = page.getComponentRegistry()
+						  .getComponent<guillaume::components::Focus>(
+							  pathField->getIdentifier());
+		focus.setFocused(true);
+		input.path.set("a");
+		const auto pose = page.getComponentRegistry()
+							  .getComponent<guillaume::components::Transform>(
+								  pathField->getIdentifier())
+							  .getPose();
+		const auto origin = pose.getPosition()
+			+ pose.getOrientation().rotateVector(
+				utility::math::Vector3F({ 20, -20, 100 }));
+		const auto direction = pose.getOrientation().rotateVector(
+			utility::math::Vector3F({ 0, 0, -1 }));
+		app::context().pointer.releases.push_back(
+			{ { origin[0], origin[1], origin[2] },
+			  { direction[0], direction[1], direction[2] } });
+		app::presentStatus(app::context());
+		require(input.path.text() == "a" && input.path.cursor() <= 1,
+				"pointer placement after replacing a long draft must use "
+				"current boundaries");
+		input.path.set(completePath);
+		focus.setFocused(false);
+
+		input.active = app::ui::TextTarget::FilePath;
+		auto key	 = [&](utility::event::KeyboardEvent::KeyCode code) {
 			auto event = std::make_shared<utility::event::KeyboardEvent>();
 			event->setKeycode(code).setIsDownEvent(true);
 			app::ui::captureTextInput(input, event);
@@ -163,6 +193,7 @@ int main()
 		page.onExit();
 		app::scenes::InterventionPlanScene editor(resources, storage, session);
 		editor.onEnter();
+		press(editor, "Consignes");
 		auto instruction = [&](const std::string &value) {
 			for (const auto &entity: editor.getEntitiesBreadthFirst()) {
 				const auto field =
@@ -174,12 +205,110 @@ int main()
 								entity->getIdentifier())
 							.getPlaceholder()
 						== "Consigne de l'étape") {
-					field->setText(value);
+					auto &focused =
+						editor.getComponentRegistry()
+							.getComponent<guillaume::components::Focus>(
+								field->getIdentifier());
+					focused.setFocused(true);
+					if (const auto gained = focused.getOnFocusGainedHandler())
+						gained();
+					using Key	= utility::event::KeyboardEvent;
+					auto select = std::make_shared<Key>();
+					select->setKeycode(Key::KeyCode::A)
+						.setModifiers(Key::KeyModifiers::LeftGUI)
+						.setIsDownEvent(true);
+					app::ui::captureTextInput(app::context().textInput, select);
+					select->setIsDownEvent(false).setModifiers(
+						Key::KeyModifiers::Unknown);
+					app::ui::captureTextInput(app::context().textInput, select);
+					if (value.empty()) {
+						select->setIsDownEvent(true).setKeycode(
+							Key::KeyCode::Backspace);
+						app::ui::captureTextInput(app::context().textInput,
+												  select);
+					} else {
+						auto text =
+							std::make_shared<utility::event::TextInputEvent>();
+						text->setText(value);
+						app::ui::captureTextInput(app::context().textInput,
+												  text);
+					}
+					app::presentStatus(app::context());
 					return;
 				}
 			}
 			throw std::runtime_error("Step instruction field missing");
 		};
+		const std::string longInstruction(120, 'W');
+		instruction(longInstruction);
+		app::presentStatus(app::context());
+		for (const auto &entity: editor.getEntitiesBreadthFirst()) {
+			const auto field =
+				std::dynamic_pointer_cast<guillaume::entities::TextField>(
+					entity);
+			if (!field
+				|| editor.getComponentRegistry()
+						.getComponent<guillaume::components::TextField>(
+							field->getIdentifier())
+						.getPlaceholder()
+					!= "Consigne de l'étape")
+				continue;
+			utility::graphic::Text rendered(
+				resources, {}, {}, field->getText(), 16,
+				guillaume::theme::fontPath(
+					guillaume::theme::FontWeight::Regular));
+			require(rendered.getTextDimensions().getWidth() <= 528,
+					"long instructions must remain inside the plan card");
+		}
+
+		std::string preview;
+		for (const auto &entity: editor.getEntitiesBreadthFirst()) {
+			auto &registry = editor.getComponentRegistry();
+			if (!registry.hasComponent<guillaume::components::Text>(
+					entity->getIdentifier()))
+				continue;
+			const auto &content =
+				registry
+					.getComponent<guillaume::components::Text>(
+						entity->getIdentifier())
+					.getContent();
+			if (!content.empty()
+				&& content.find_first_not_of('W') == std::string::npos) {
+				utility::graphic::Text rendered(
+					resources, {}, {}, content, 12,
+					guillaume::theme::fontPath(
+						guillaume::theme::FontWeight::Regular));
+				require(rendered.getTextDimensions().getWidth() <= 556,
+						"each preview line must remain inside the card");
+				preview += content;
+			}
+		}
+		require(preview == longInstruction,
+				"the preview must include the complete valid instruction");
+		press(editor, "Fichiers");
+		require(
+			input.path.text() == completePath
+				&& input.active == app::ui::TextTarget::None,
+			"switching tabs must preserve the path and release hidden editors");
+		press(editor, "Exporter");
+		press(editor, "Confirmer");
+		require(parsePlanArchive(readPlanArchive(file), exchange.geometry,
+								 exchange.diagonal)
+						.route[0]
+						.instruction
+					== longInstruction,
+				"export must preserve the full instruction rather than its "
+				"visible window");
+		press(editor, "Consignes");
+		const std::string invalidInstruction(121, 'W');
+		instruction(invalidInstruction);
+		press(editor, "Fichiers");
+		require(
+			input.instruction.text() == invalidInstruction,
+			"invalid text must remain editable when leaving a tab is refused");
+		press(editor, "Retour au bâtiment");
+		require(!editor.wantsToSwitch() && exchange.pendingImport.empty(),
+				"invalid instructions must prevent silent loss on return");
 		instruction("Vérifier la porte");
 		press(editor, "Appliquer consigne");
 		press(editor, "Valider étape");

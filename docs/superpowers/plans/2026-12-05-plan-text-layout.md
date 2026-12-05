@@ -9,7 +9,7 @@ selected implementation and a MR, so no additional approval/menu is needed.
   shortening its saved value. Regression tests must fail before implementation.
   Keep error/confirmation text bounded. Build, test, smoke, format and commit
   `feat(plan): keep file paths within the plan editor`.
-- [ ] Instruction feature: reuse the buffer for notes, split Files/Instructions
+- [x] Instruction feature: reuse the buffer for notes, split Files/Instructions
   into fixed-width tabs, add a bounded full-note preview and validation feedback.
   Verify long valid/invalid notes, edits away from the visible end, step navigation
   and exact export/return persistence. Commit
@@ -27,3 +27,14 @@ path. The canonical model and real-event adapter had RED failures before their
 implementation. Strict build, all 16 tests, and a 120-frame viewer run passed.
 The scene regression exports the complete path after editing both hidden ends,
 and confirms that a modal releases editing ownership. No dependency was patched.
+
+Instruction evidence: the 120-byte-wide-glyph regression failed on the original
+field. The new scene tests verify bounded rendering and a complete preview,
+exact export after tab changes, invalid-draft retention, and per-step persistence.
+A separate stale-pointer regression reproduced string_view::substr after replacing
+a long draft before its next frame; picking now recomputes the current span.
+
+Ruling: tab switches rebuild only the fixed-height body in the next presentation
+callback. This avoids mutating ECS registries inside a button callback and avoids
+assuming that excluding children from a layout hides their render components.
+Canonical drafts remain in Context while old widgets are removed.

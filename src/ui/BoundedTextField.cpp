@@ -142,6 +142,9 @@ namespace app::ui
 	}
 	void BoundedTextField::present()
 	{
+		if (_enabled && _field->isFocused()
+			&& _input.active == TextTarget::None)
+			_input.active = _target;
 		const bool focused = _enabled && _input.active == _target;
 		_window			   = buffer().window(524, _measure, focused);
 		if (_field->getText() != _window.display)
@@ -189,8 +192,12 @@ namespace app::ui
 		const float t	 = -origin[2] / direction[2];
 		const auto local = origin + direction * t;
 		if (!std::isfinite(t) || t < 0 || local[0] < 0 || local[0] > 560
+			|| !std::isfinite(local[0]) || !std::isfinite(local[1])
 			|| local[1] > 0 || local[1] < -56)
 			return false;
+		// Events may replace the complete value before this release is
+		// presented. Never index the new buffer with a previously drawn span.
+		_window		   = buffer().window(524, _measure, true);
 		const float x  = local[0] - 16;
 		float advance  = 0;
 		std::size_t at = _window.begin;
