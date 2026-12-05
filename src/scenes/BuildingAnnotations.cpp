@@ -325,10 +325,11 @@ namespace app::scenes
 			for (const auto &vertex: vertices) {
 				const auto point = vertex.getPosition();
 				for (std::size_t axis = 0; axis < 3; ++axis) {
-					if (!std::isfinite(point[axis]))
+					const float value = point[static_cast<int>(axis)];
+					if (!std::isfinite(value))
 						return false;
-					minimum[axis] = std::min(minimum[axis], point[axis]);
-					maximum[axis] = std::max(maximum[axis], point[axis]);
+					minimum[axis] = std::min(minimum[axis], value);
+					maximum[axis] = std::max(maximum[axis], value);
 				}
 			}
 			if (indices.size() % 3 != 0)

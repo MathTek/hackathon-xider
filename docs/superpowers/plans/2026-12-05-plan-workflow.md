@@ -86,3 +86,10 @@ CI run 47527639291 compiled and packaged Android successfully, verified its APK
 contents, and passed Linux/macOS tests. Its strict Windows build found a mixed
 float/double copysign return warning; returning the signed float limit directly
 avoids narrowing. The final head must pass the rerun before the MR is ready.
+
+The strict Windows rerun found a second narrowing warning in the model-bounds
+loop: utility vectors use an int index while the local array uses size_t. The
+known 0..2 axis is now explicitly converted only at the vector boundary. A local
+precision-warning build reproduced all three reported sites before the fix.
+An expanded conversion audit of all 43 owned translation units then passed,
+including integer and floating narrowing warnings.

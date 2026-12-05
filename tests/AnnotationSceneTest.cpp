@@ -118,8 +118,9 @@ namespace
 		for (const auto &triangle: triangles(*model)) {
 			for (const auto &point: { triangle.a, triangle.b, triangle.c }) {
 				for (std::size_t axis = 0; axis < 3; ++axis) {
-					minimum[axis] = std::min(minimum[axis], point[axis]);
-					maximum[axis] = std::max(maximum[axis], point[axis]);
+					const float value = point[static_cast<int>(axis)];
+					minimum[axis]	  = std::min(minimum[axis], value);
+					maximum[axis]	  = std::max(maximum[axis], value);
 				}
 			}
 		}
