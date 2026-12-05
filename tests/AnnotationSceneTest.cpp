@@ -28,6 +28,8 @@
 #include <stdexcept>
 
 #include <guillaume/components/button.hpp>
+#include <guillaume/components/bound.hpp>
+#include <guillaume/entities/button.hpp>
 #include <guillaume/components/focus.hpp>
 #include <guillaume/components/mesh.hpp>
 #include <guillaume/components/ring.hpp>
@@ -103,10 +105,10 @@ namespace
 		return result;
 	}
 
-	void clickBuilding(
+	app::building::Ray clickBuilding(
 		Page &page, const utility::graphic::ViewF &view,
 		const std::shared_ptr<utility::RessourceProvider> &resources,
-		app::building::Vec3 target = { -2.0f, 1.5f, 2.0f })
+		app::building::Vec3 target = { -2.0f, 1.5f, 2.0f }, bool queue = true)
 	{
 		auto model		= resources->loadModel("building/demo.obj");
 		const auto size = model->computeBoundingSize();
@@ -152,13 +154,16 @@ namespace
 			const auto rotated =
 				pose.getOrientation().rotateVector(local * scale);
 			const auto origin = view.getPose().getPosition();
-			app::context().pointer.releases.push_back(
-				{ { origin[0], origin[1], origin[2] },
-				  { center[0] + rotated[0] - origin[0],
-					center[1] + rotated[1] - origin[1],
-					center[2] + rotated[2] - origin[2] } });
-			app::presentStatus(app::context());
-			return;
+			const app::building::Ray ray { { origin[0], origin[1], origin[2] },
+										   { center[0] + rotated[0] - origin[0],
+											 center[1] + rotated[1] - origin[1],
+											 center[2] + rotated[2]
+												 - origin[2] } };
+			if (queue) {
+				app::context().pointer.releases.push_back(ray);
+				app::presentStatus(app::context());
+			}
+			return ray;
 		}
 		throw std::runtime_error("Model entity missing");
 	}
@@ -221,6 +226,74 @@ int main(void)
 		const auto key = "building.plan.v1."
 			+ app::building::modelFingerprint(triangles(
 				*resources->loadModel("building/demo.obj")));
+		// The visible model remains pickable after moving beyond its original
+		// panel.
+		for (const auto &[control, count]:
+			 std::vector<std::pair<std::string, int>> { { "X -", 25 },
+														{ "Y +", 25 },
+														{ "Loin", 30 },
+														{ "Proche", 10 } }) {
+			guillaume::LocalStorage movedStorage(":memory:");
+			guillaume::SessionStorage movedSession;
+			Page moved(resources, movedStorage, movedSession);
+			enter(moved, view);
+			for (int index = 0; index < count; ++index)
+				press(moved, control);
+			press(moved, "Accès");
+			clickBuilding(moved, view, resources);
+			require(movedStorage.getItem(key).has_value(),
+					"translated surfaces must accept access placement");
+			press(moved, "Risque");
+			clickBuilding(moved, view, resources, { 1, 1.5f, 2 });
+			auto translated =
+				app::building::parsePlan(*movedStorage.getItem(key));
+			require(translated.annotations.size() == 2,
+					"translated surfaces must accept risk placement");
+			press(moved, "Préc.");
+			press(moved, "Tracer");
+			press(moved, "+ repère");
+			clickBuilding(moved, view, resources, { -0.5f, 2.7f, 2 });
+			require(app::building::parsePlan(*movedStorage.getItem(key))
+							.route.size()
+						== 2,
+					"translated surfaces must accept route waypoints");
+			// Put a real UI button over the same surface ray: UI must win.
+			press(moved, "Terminer");
+			press(moved, "Accès");
+			const auto before = *movedStorage.getItem(key);
+			const auto ray =
+				clickBuilding(moved, view, resources, { -2, 1.5f, 2 }, false);
+			auto &registry = moved.getComponentRegistry();
+			guillaume::entities::Button::Builder blockerBuilder(
+				registry, moved.getEntityRegistry());
+			auto blocker = blockerBuilder.makeButton(
+				nullptr, "Overlay",
+				[] {
+				},
+				guillaume::entities::Button::Color::Tonal,
+				guillaume::entities::Button::Shape::Round,
+				guillaume::entities::Button::Size::Small, false);
+			registry
+				.getComponent<guillaume::components::Transform>(
+					blocker->getIdentifier())
+				.setPose(utility::graphic::PoseF(
+					utility::graphic::PositionF(
+						ray.origin[0] + ray.direction[0] * 0.99f - 5,
+						ray.origin[1] + ray.direction[1] * 0.99f + 5,
+						ray.origin[2] + ray.direction[2] * 0.99f),
+					utility::graphic::OrientationF()));
+			registry
+				.getComponent<guillaume::components::Bound>(
+					blocker->getIdentifier())
+				.setWidth(60)
+				.setHeight(40);
+			app::context().pointer.releases.push_back(ray);
+			app::presentStatus(app::context());
+			require(
+				movedStorage.getItem(key) == before,
+				"UI controls over a translated surface must not place markers");
+			moved.onExit();
+		}
 		Page page(resources, storage, session);
 		page.onEnter();
 		bool roomSelected = false;

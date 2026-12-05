@@ -54,7 +54,9 @@ Le panneau **Repères d’intervention** permet de préparer le bâtiment affich
 Le clic droit maintenu tourne la caméra ; ZQSD permet de se déplacer. Sur Mac,
 un clic à deux doigts maintenu sur le trackpad sert de clic droit. Les commandes
 caméra sont suspendues pendant la saisie du nom et rétablies en quittant le champ.
-Les boutons de rotation et de zoom conservent les repères sur le bâtiment.
+Les boutons de rotation, de zoom et de déplacement conservent les repères sur le
+bâtiment. Le placement et le tracé suivent la géométrie déplacée, même hors du
+cadre initial. Un clic sur un bouton ou un champ reste réservé à cette commande.
 
 Chaque modification appliquée est enregistrée automatiquement dans le stockage
 local de l’application. **Enregistrer** permet de réessayer après une erreur.

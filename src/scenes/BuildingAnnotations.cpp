@@ -31,6 +31,8 @@
 #include <stdexcept>
 
 #include <guillaume/components/bound.hpp>
+#include <guillaume/components/button.hpp>
+#include <guillaume/components/text_field.hpp>
 #include <guillaume/components/color.hpp>
 #include <guillaume/components/ellipse.hpp>
 #include <guillaume/components/ring.hpp>
@@ -584,20 +586,26 @@ namespace app::scenes
 								   float scale)
 	{
 		const auto &registry = _scene.getComponentRegistry();
-		const auto viewportPose =
-			registry
-				.getComponent<components::Transform>(_viewport->getIdentifier())
-				.getPose();
-		const auto &viewportBound = registry.getComponent<components::Bound>(
-			_viewport->getIdentifier());
 		try {
 			const utility::graphic::RayF pointer(vector(worldRay.origin),
 												 vector(worldRay.direction));
-			// Tool clicks and other UI controls are outside this model area.
-			if (!guillaume::systems::hitTest(
-					pointer, viewportPose, viewportBound,
-					utility::math::Vector2F({ 0.0f, 0.0f })))
-				return;
+			// The model can leave its original viewport. Give interactive UI
+			// precedence, then intersect the actual transformed geometry.
+			for (const auto &entity: _scene.getEntitiesBreadthFirst()) {
+				const auto id = entity->getIdentifier();
+				if ((!registry.hasComponent<components::Button>(id)
+					 && !registry.hasComponent<components::TextField>(id))
+					|| !registry.hasComponent<components::Bound>(id)
+					|| !registry.hasComponent<components::Transform>(id))
+					continue;
+				if (guillaume::systems::hitTest(
+						pointer,
+						registry.getComponent<components::Transform>(id)
+							.getPose(),
+						registry.getComponent<components::Bound>(id),
+						utility::math::Vector2F({ 0, 0 })))
+					return;
+			}
 		} catch (const std::invalid_argument &) {
 			return;
 		}
