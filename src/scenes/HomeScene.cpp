@@ -48,7 +48,7 @@ namespace app::scenes
 		 * @brief Open the gallery page named by GETTING_STARTED_PAGE.
 		 *
 		 * `GETTING_STARTED_PAGE=6 ./build/bin/getting_started` starts on page
-		 * 6 of the gallery (1 to 11, see scenes/gallery/GalleryPages.hpp).
+		 * 6 of the gallery (1 to 12, see scenes/gallery/GalleryPages.hpp).
 		 * Only on the first entry of the home scene, so the Home buttons work
 		 * normally afterwards.
 		 * @param home The home scene.
@@ -95,6 +95,9 @@ namespace app::scenes
 					break;
 				case 11:
 					home.goToScene<gallery::StoragePage>();
+					break;
+				case 12:
+					home.goToScene<gallery::HackathonPage>();
 					break;
 				default:
 					break;
@@ -165,8 +168,17 @@ namespace app::scenes
 			entities::Button::Color::Outlined, entities::Button::Shape::Round,
 			entities::Button::Size::Small, false);
 
+		auto hackathon = buttonBuilder.makeIconButton(
+			_page, "Page du hackathon", "palette",
+			guillaume::components::Glyph::Style::Outlined,
+			[this]() {
+				goToScene<gallery::HackathonPage>();
+			},
+			entities::Button::Color::Outlined, entities::Button::Shape::Round,
+			entities::Button::Size::Small, false);
+
 		_page->setEntities(
-			{ title, subtitle, _status, button, gallery, themes });
+			{ title, subtitle, _status, button, gallery, themes, hackathon });
 
 		// Let the host loop update the status line while this scene is shown.
 		context().showStatus = [this](const std::string &status) {

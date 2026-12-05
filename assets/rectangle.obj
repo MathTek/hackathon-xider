@@ -1,0 +1,47 @@
+# Parallélépipède rectangle (Longueur X = 4, Hauteur Y = 2, Profondeur Z = 1)
+# Centré à l'origine (0, 0, 0)
+
+o Parallelepipede_Rectangle
+
+# 8 Sommets (x, y, z)
+v -2.0 -1.0  0.5
+v  2.0 -1.0  0.5
+v  2.0  1.0  0.5
+v -2.0  1.0  0.5
+v -2.0 -1.0 -0.5
+v  2.0 -1.0 -0.5
+v  2.0  1.0 -0.5
+v -2.0  1.0 -0.5
+
+# 6 Normales de faces (nx, ny, nz)
+vn  0.0  0.0  1.0
+vn  0.0  0.0 -1.0
+vn  0.0  1.0  0.0
+vn  0.0 -1.0  0.0
+vn  1.0  0.0  0.0
+vn -1.0  0.0  0.0
+
+# 12 Faces triangulaires (format : sommet//normale)
+# Face avant (+Z)
+f 1//1 2//1 3//1
+f 1//1 3//1 4//1
+
+# Face arrière (-Z)
+f 6//2 5//2 8//2
+f 6//2 8//2 7//2
+
+# Face supérieure (+Y)
+f 4//3 3//3 7//3
+f 4//3 7//3 8//3
+
+# Face inférieure (-Y)
+f 5//4 6//4 2//4
+f 5//4 2//4 1//4
+
+# Face droite (+X)
+f 2//5 6//5 7//5
+f 2//5 7//5 3//5
+
+# Face gauche (-X)
+f 5//6 1//6 4//6
+f 5//6 4//6 8//6

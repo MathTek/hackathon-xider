@@ -27,6 +27,7 @@ add_library(${APP_NAME}_core STATIC
     scenes/gallery/MeshPage.cpp
     scenes/gallery/ThemePage.cpp
     scenes/gallery/StoragePage.cpp
+    scenes/gallery/HackathonPage.cpp
 )
 
 target_include_directories(${APP_NAME}_core
