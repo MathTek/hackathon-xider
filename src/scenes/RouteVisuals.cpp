@@ -114,17 +114,16 @@ namespace app::scenes
 			const auto orientation =
 				along(utility::math::Vector3F(delta / length), pageOrientation);
 			const auto center = (start + end) / 2.0f;
-			// LineRender centers globally in XY and adds StrokeLift even for
-			// centered lines.
+			// LineRender offsets the center along the line's local X axis and
+			// adds StrokeLift along its normal.
 			const auto lift = -orientation.getForward()
 				* guillaume::systems::LineRender::StrokeLift;
+			const auto origin =
+				center - orientation.getRight() * (length / 2.0f) - lift;
 			registry
 				.getComponent<components::Transform>(entity->getIdentifier())
 				.setPose(utility::graphic::PoseF(
-					utility::graphic::PositionF(
-						center[0] - length / 2.0f - lift[0],
-						center[1] - lift[1], center[2] - lift[2]),
-					orientation));
+					utility::graphic::PositionF(origin), orientation));
 			registry.getComponent<components::Bound>(entity->getIdentifier())
 				.setWidth(length)
 				.setHeight(0);
