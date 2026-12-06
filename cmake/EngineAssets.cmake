@@ -10,7 +10,10 @@
 # Include after cmake/Dependencies.cmake.
 
 set(APP_ENGINE_ASSETS_DIR ${guillaume_SOURCE_DIR}/examples/evan/assets)
-set(APP_ENGINE_SHADERS_DIR ${APP_ENGINE_ASSETS_DIR}/shaders)
+# evan's mesh shader consumes the per-object transform used by DebugRenderer
+# and Engine::setObjectTransform. guillaume's example copy predates that input.
+# Workaround for https://github.com/etib-corp/guillaume/issues/283.
+set(APP_ENGINE_SHADERS_DIR ${evan_SOURCE_DIR}/examples/common/assets/shaders)
 set(APP_ENGINE_TEXTURES_DIR ${APP_ENGINE_ASSETS_DIR}/textures)
 set(APP_ENGINE_FONTS_DIR ${guillaume_SOURCE_DIR}/fonts)
 set(APP_ENGINE_MODELS_DIR ${APP_ENGINE_ASSETS_DIR}/models)

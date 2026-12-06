@@ -69,6 +69,7 @@
 #include <vector>
 
 #include <evan/Engine.hpp>
+#include <evan/DebugRenderer.hpp>
 #include <evan/openxr/platform/AndroidXrPlatform.hpp>
 
 #include <mais/ScriptRuntime.hpp>
@@ -124,12 +125,15 @@ namespace
 			}
 		}
 
-		/** @brief Preserve guillaume's dispatcher while observing pointer
-		 * events. */
+		/** @brief Preserve guillaume's dispatcher while drawing the tracked
+		 * controller rays and observing pointer events. */
 		void relayAnnotationInput(app::Context &context)
 		{
+			_laser = std::make_unique<evan::DebugRenderer>(*this);
+			_laser->setEnabled(true);
 			const auto dispatch = getEventCallback();
 			setEventCallback([this, &context, dispatch](auto &event) {
+				_laser->onEvent(event);
 				if (app::ui::captureTextInput(context.textInput, event))
 					return;
 				app::building::capturePointer(context.pointer, event,
@@ -140,6 +144,7 @@ namespace
 		}
 
 		private:
+		std::unique_ptr<evan::DebugRenderer> _laser;
 		bool _transparent = false;	  ///< Last applied renderer clear policy.
 	};
 	/// Tag of the application's own lines in `adb logcat`.
@@ -398,12 +403,11 @@ namespace
 		platform->setOptionArExtensionsEnabled(true);
 		platform->getOpenXrOptions().minimumArFeatures =
 			evan::ArFeature::Passthrough;
-		// Quest 3 Touch Plus has its own OpenXR 1.1 interaction profile.
-		// Prefer it so A/B, X/Y, aim/grip and thumbsticks bind to the
-		// controllers actually reported by the runtime. Keep classic Touch
-		// as a fallback for other Quest controllers.
+		// Use the Oculus Touch bindings supported by Quest controllers,
+		// including Touch Plus through the runtime's profile translation.
+		// Pinned evan suggests only its first accepted candidate, so putting
+		// Touch Plus first can leave the active profile without bindings.
 		platform->getOpenXrOptions().interactionProfileCandidates = {
-			"/interaction_profiles/meta/touch_plus_controller",
 			"/interaction_profiles/oculus/touch_controller"
 		};
 
