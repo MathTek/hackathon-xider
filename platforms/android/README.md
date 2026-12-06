@@ -109,12 +109,20 @@ adb logcat --pid="$(adb shell pidof -s com.etib.getting_started)"
 
 ## Optional passthrough review
 
-The application starts in VR. The host enables only optional passthrough instance
-extensions before creating evan 2026.4.22; the manifest declares passthrough as
-optional, so unsupported devices retain VR. In the viewer, **Activer AR** requests
-passthrough, **Désactiver AR** returns to VR, and **Annuler AR** cancels a pending
-request. Capability and enabled status come from the runtime. No camera pose is
-overridden; artificial locomotion is disabled while AR is active.
+The host requests optional passthrough instance extensions before creating evan
+2026.4.22. Once the headset reports support, the app requests passthrough by
+default. The manifest declares it as optional, so unsupported devices retain VR.
+In the viewer, **Désactiver AR** returns to VR, **Activer AR** requests it again,
+and **Annuler AR** cancels a pending request. Capability and enabled status come
+from the runtime. No camera pose is overridden; artificial locomotion is disabled
+while AR is active.
+
+For Quest 3, the host prefers the OpenXR 1.1 Meta Touch Plus interaction profile
+and falls back to Oculus Touch for other Quest controllers. Evan suggests aim and
+grip poses, A/B/X/Y clicks and both thumbsticks for the selected profile. The
+viewer selects a surface with **A** on the right controller. Evan logs
+`Successfully suggested bindings for interaction profile` on success; verify
+the selected path on the headset before relying on controller input.
 
 The host applies the public platform API between frames to obtain actual errors
 and NotReady results, and synchronizes the renderer's transparent background with
@@ -129,12 +137,15 @@ No device was connected for the present implementation.
 
 ### Device validation checklist
 
-1. Install the CI APK and open the scanned room. Check controller selection,
-   access/risk placement after translation, and route editing.
+1. Install the CI APK and open the scanned room. Check that logcat reports
+   `/interaction_profiles/meta/touch_plus_controller`, then select a surface
+   with **A** on the right controller. Check access/risk placement after
+   translation and route editing.
 2. Push a matching `.xiderplan` to the app's external `files/plans/` directory,
    import it, inspect instructions and validate/reopen an intervention step.
-3. Activate AR: verify the real background, head tracking, and lack of artificial
-   thumbstick locomotion. Disable AR and check opaque VR rendering returns.
+3. Check that passthrough starts when supported: verify the real background, head
+   tracking, and lack of artificial thumbstick locomotion. Disable AR and check
+   opaque VR rendering returns, then reactivate it.
 4. Check a cancelled activation, unavailable runtime, system-overlay focus loss,
    pause/resume and application exit without invalid XR handle errors.
 5. Measure frame rate and memory on the full room scan before trying a heavier

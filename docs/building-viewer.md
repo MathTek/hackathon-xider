@@ -236,10 +236,11 @@ Le placement utilise le rayon de visée au relâchement du bouton **A** de la
 manette droite, après avoir sélectionné un outil. Le fonctionnement sur casque physique reste à valider.
 Voir `platforms/android/README.md` pour les prérequis Android.
 
-Le bouton **Activer AR** demande le passthrough si le runtime du casque le prend
-réellement en charge. **Désactiver AR** revient en VR ; **Annuler AR** annule une
-demande encore en attente. L'état affiché suit le runtime et les échecs restent
-visibles. Les déplacements artificiels sont suspendus pendant le passthrough ;
+L'application demande le passthrough automatiquement quand le runtime du casque
+le prend en charge. Le bouton **Désactiver AR** revient en VR ; **Activer AR**
+le redemande et **Annuler AR** annule une demande encore en attente. L'état
+affiché suit le runtime et les échecs restent visibles. Les déplacements
+artificiels sont suspendus pendant le passthrough ;
 le suivi physique de la tête reste actif. Sur ordinateur ou matériel incompatible,
 le bouton indique **AR indisponible**.
 
@@ -253,8 +254,9 @@ ne fournit pas ce calage.
 
 - La vue est une maquette redimensionnée pour l'exploration, sans échelle
   métrique ni calage sur le bâtiment physique.
-- Le casque démarre en VR et peut demander le passthrough. Le calage spatial,
-  les ancrages persistants et le guidage situé restent à réaliser et tester sur
+- Le casque demande le passthrough dès qu'il est disponible et garde la VR en
+  repli. Le calage spatial, les ancrages persistants et le guidage situé restent
+  à réaliser et tester sur
   le matériel. Aucune validation physique n'a été effectuée dans cette session.
 - Les zones sont des cercles orientés selon la surface à leur centre ; elles
   ne se déforment pas pour épouser les angles ou les courbes du scan.

@@ -398,6 +398,14 @@ namespace
 		platform->setOptionArExtensionsEnabled(true);
 		platform->getOpenXrOptions().minimumArFeatures =
 			evan::ArFeature::Passthrough;
+		// Quest 3 Touch Plus has its own OpenXR 1.1 interaction profile.
+		// Prefer it so A/B, X/Y, aim/grip and thumbsticks bind to the
+		// controllers actually reported by the runtime. Keep classic Touch
+		// as a fallback for other Quest controllers.
+		platform->getOpenXrOptions().interactionProfileCandidates = {
+			"/interaction_profiles/meta/touch_plus_controller",
+			"/interaction_profiles/oculus/touch_controller"
+		};
 
 		// The scenes are listed in src/Application.hpp.
 		auto engine = std::make_unique<AnnotationEngine>(resources, platform);
@@ -419,6 +427,7 @@ namespace
 		}
 
 		app::FrameClock clock;
+		bool requestInitialPassthrough = true;
 
 		while (androidApp->destroyRequested == 0) {
 			pollAndroidEvents(androidApp, platform->_appState);
@@ -452,6 +461,13 @@ namespace
 			auto &mode = context.headsetMode;
 			mode.observe(evanEngine->isARSupported(),
 						 evanEngine->isAREnabled());
+			// Start in mixed reality when the Quest reports passthrough.
+			// After the first request, the AR button remains the user's choice.
+			if (requestInitialPassthrough && mode.available) {
+				requestInitialPassthrough = false;
+				if (!mode.active && !mode.requested)
+					mode.toggle();
+			}
 			if (mode.requested) {
 				const auto result =
 					evanEngine->applyPassthrough(*mode.requested);
